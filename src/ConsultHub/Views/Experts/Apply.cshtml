@@ -1,0 +1,67 @@
+@model ExpertFormViewModel
+@{
+    ViewData["Title"] = "Đăng ký trở thành Chuyên gia";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4">
+            <h1 class="h4 fw-bold mb-2">Đăng ký hồ sơ Chuyên gia Tư vấn</h1>
+            <p class="text-muted small mb-4">Sau khi gửi hồ sơ, Quản trị viên sẽ xem xét và kích hoạt vai trò Chuyên gia cho tài khoản của bạn.</p>
+
+            <form asp-action="Apply" method="post">
+                <input type="hidden" asp-for="FullName" />
+                <input type="hidden" asp-for="Email" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="CategoryId" class="form-label fw-semibold"></label>
+                        <select asp-for="CategoryId" class="form-select">
+                            @foreach (var c in Model.Categories)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="YearsOfExperience" class="form-label fw-semibold"></label>
+                        <input asp-for="YearsOfExperience" class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Title" class="form-label fw-semibold"></label>
+                        <input asp-for="Title" class="form-control" placeholder="VD: Kỹ sư Phần mềm Senior" />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Organization" class="form-label fw-semibold"></label>
+                        <input asp-for="Organization" class="form-control" />
+                        <span asp-validation-for="Organization" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ConsultationFee" class="form-label fw-semibold"></label>
+                        <input asp-for="ConsultationFee" class="form-control" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Specialty" class="form-label fw-semibold"></label>
+                        <input asp-for="Specialty" class="form-control" />
+                        <span asp-validation-for="Specialty" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Bio" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Bio" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Gửi hồ sơ xét duyệt</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

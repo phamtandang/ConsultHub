@@ -1,0 +1,200 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<section class="hero-banner p-4 p-lg-5 mb-5 shadow">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge bg-white text-primary mb-3 px-3 py-2 rounded-pill fw-semibold">
+                <i class="bi bi-stars me-1"></i>Nền tảng Tư vấn Chuyên môn Trực tuyến
+            </span>
+            <h1 class="display-5 fw-bold mb-3">Kết nối Chuyên gia — Giải đáp Nhanh chóng &amp; Bảo mật</h1>
+            <p class="lead opacity-90 mb-4">
+                Đặt lịch tư vấn 1-1 riêng tư cùng chuyên gia đa lĩnh vực (CNTT, Hướng nghiệp, Tâm lý, Pháp lý, Tài chính) hoặc đặt câu hỏi miễn phí trên diễn đàn cộng đồng.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-light btn-lg fw-semibold text-primary" asp-controller="Experts" asp-action="Index">
+                    <i class="bi bi-search me-2"></i>Tìm Chuyên gia
+                </a>
+                <a class="btn btn-outline-light btn-lg" asp-controller="Consultations" asp-action="Create">
+                    <i class="bi bi-calendar-plus me-2"></i>Đặt lịch Tư vấn 1-1
+                </a>
+                <a class="btn btn-outline-light btn-lg" asp-controller="Community" asp-action="Index">
+                    <i class="bi bi-chat-dots me-2"></i>Hỏi đáp Cộng đồng
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="row g-3">
+                <div class="col-6">
+                    <div class="bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-25">
+                        <div class="fs-2 fw-bold">@Model.Stats.TotalExperts+</div>
+                        <div class="small opacity-75">Chuyên gia uy tín</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-25">
+                        <div class="fs-2 fw-bold">@Model.Stats.TotalCategories</div>
+                        <div class="small opacity-75">Lĩnh vực tư vấn</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-25">
+                        <div class="fs-2 fw-bold">@Model.Stats.CompletedSessions+</div>
+                        <div class="small opacity-75">Phiên hoàn thành</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-25">
+                        <div class="fs-2 fw-bold">@Model.Stats.TotalQuestions+</div>
+                        <div class="small opacity-75">Câu hỏi cộng đồng</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Danh mục tư vấn -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Danh mục Lĩnh vực Tư vấn</h2>
+            <p class="text-muted small mb-0">Dữ liệu được tối ưu tải nhanh bằng IMemoryCache</p>
+        </div>
+        <a asp-controller="Categories" asp-action="Index" class="btn btn-sm btn-outline-primary">Xem tất cả <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+    <div class="row g-3">
+        @foreach (var cat in Model.Categories)
+        {
+            <div class="col-md-6 col-lg-4">
+                <a asp-controller="Experts" asp-action="Index" asp-route-categoryId="@cat.Id" class="text-decoration-none text-dark">
+                    <div class="card h-100 border-0 shadow-sm card-hover">
+                        <div class="card-body d-flex gap-3 align-items-start">
+                            <div class="icon-circle bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                                <i class="bi @cat.IconClass"></i>
+                            </div>
+                            <div>
+                                <h5 class="card-title h6 fw-bold mb-1">@cat.Name</h5>
+                                <p class="card-text small text-muted mb-2">@cat.Description</p>
+                                <div class="d-flex gap-2 small">
+                                    <span class="badge bg-light text-dark border">@cat.Experts.Count chuyên gia</span>
+                                    <span class="badge bg-light text-dark border">@cat.CommunityQuestions.Count câu hỏi</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Chuyên gia nổi bật -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Chuyên gia Tiêu biểu</h2>
+            <p class="text-muted small mb-0">Đội ngũ cố vấn đã qua xét duyệt hồ sơ và đánh giá thực tế</p>
+        </div>
+        <a asp-controller="Experts" asp-action="Index" class="btn btn-sm btn-outline-primary">Khám phá thêm <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+    <div class="row g-3">
+        @foreach (var exp in Model.TopExperts)
+        {
+            var initials = string.Join("", exp.User.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border-0 shadow-sm card-hover">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="avatar-initials">@initials</div>
+                            <div>
+                                <h5 class="h6 fw-bold mb-0">@exp.User.FullName</h5>
+                                <div class="small text-primary fw-medium">@exp.Title</div>
+                                <div class="small text-muted">@exp.Category.Name</div>
+                            </div>
+                        </div>
+                        <p class="small text-muted flex-grow-1 mb-3">@exp.Specialty</p>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+                            <span>
+                                <i class="bi bi-star-fill text-warning me-1"></i>
+                                <strong>@(exp.TotalReviews > 0 ? exp.RatingAverage.ToString("0.0") : "Mới")</strong>
+                                <span class="text-muted">(@exp.YearsOfExperience năm KN)</span>
+                            </span>
+                            <span class="fw-semibold text-success">
+                                @(exp.ConsultationFee == 0 ? "Miễn phí" : $"{exp.ConsultationFee:N0} đ")
+                            </span>
+                        </div>
+                        <div class="d-flex gap-2 mt-3">
+                            <a asp-controller="Experts" asp-action="Details" asp-route-id="@exp.Id" class="btn btn-sm btn-outline-primary flex-grow-1">Hồ sơ</a>
+                            <a asp-controller="Consultations" asp-action="Create" asp-route-expertId="@exp.Id" class="btn btn-sm btn-primary flex-grow-1">Đặt lịch</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Session: Chuyên gia vừa xem -->
+@if (Model.RecentlyViewedExperts.Any())
+{
+    <section class="mb-5">
+        <div class="card border-0 shadow-sm bg-white">
+            <div class="card-body">
+                <h2 class="h5 fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Chuyên gia bạn vừa xem gần đây (Session)</h2>
+                <div class="row g-2">
+                    @foreach (var recent in Model.RecentlyViewedExperts)
+                    {
+                        <div class="col-md-3">
+                            <a asp-controller="Experts" asp-action="Details" asp-route-id="@recent.Id" class="d-block p-2 rounded border text-decoration-none text-dark bg-light-subtle">
+                                <div class="fw-semibold small">@recent.User.FullName</div>
+                                <div class="text-muted" style="font-size: 0.78rem;">@recent.Category.Name</div>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+<!-- Câu hỏi cộng đồng mới nhất -->
+<section>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Thảo luận Cộng đồng Mới nhất</h2>
+            <p class="text-muted small mb-0">Đặt câu hỏi công khai và nhận giải đáp từ chuyên gia lẫn cộng đồng</p>
+        </div>
+        <a asp-controller="Community" asp-action="Index" class="btn btn-sm btn-outline-primary">Vào diễn đàn <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+    <div class="list-group shadow-sm border-0">
+        @foreach (var q in Model.LatestQuestions)
+        {
+            <a asp-controller="Community" asp-action="Details" asp-route-id="@q.Id" class="list-group-item list-group-item-action p-3">
+                <div class="d-flex w-100 justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            @if (q.IsPinned)
+                            {
+                                <span class="badge bg-warning text-dark"><i class="bi bi-pin-angle-fill me-1"></i>Ghim</span>
+                            }
+                            @if (q.Status == QuestionStatus.Resolved)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-check2-circle me-1"></i>Đã giải quyết</span>
+                            }
+                            <span class="badge bg-primary bg-opacity-10 text-primary">@q.Category.Name</span>
+                        </div>
+                        <h6 class="mb-1 fw-bold text-dark">@q.Title</h6>
+                        <small class="text-muted">Đăng bởi @q.Author.FullName • @q.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</small>
+                    </div>
+                    <div class="text-end text-nowrap small text-muted">
+                        <div><i class="bi bi-chat-left-text me-1"></i>@q.Answers.Count trả lời</div>
+                        <div><i class="bi bi-eye me-1"></i>@q.ViewCount lượt xem</div>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+</section>

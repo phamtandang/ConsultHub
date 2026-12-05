@@ -1,0 +1,74 @@
+@model CommunityListViewModel
+
+<div class="d-flex justify-content-between align-items-center mb-3 small text-muted">
+    <span>Hiển thị <strong>@Model.TotalCount</strong> câu hỏi</span>
+    <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
+</div>
+
+@if (!Model.Questions.Any())
+{
+    <div class="card border-0 shadow-sm p-5 text-center text-muted">
+        <i class="bi bi-chat-square-text fs-1 mb-2"></i>
+        <p class="mb-0">Chưa có câu hỏi nào phù hợp với bộ lọc.</p>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var q in Model.Questions)
+        {
+            <div class="card border-0 shadow-sm card-hover">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                @if (q.IsPinned)
+                                {
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-pin-angle-fill me-1"></i>Ghim</span>
+                                }
+                                @if (q.Status == QuestionStatus.Resolved)
+                                {
+                                    <span class="badge bg-success"><i class="bi bi-check2-circle me-1"></i>Đã giải quyết</span>
+                                }
+                                else if (q.Status == QuestionStatus.Pending)
+                                {
+                                    <span class="badge bg-secondary">Chờ duyệt</span>
+                                }
+                                <span class="badge bg-primary bg-opacity-10 text-primary">@q.Category.Name</span>
+                            </div>
+                            <h2 class="h5 fw-bold mb-1">
+                                <a asp-action="Details" asp-route-id="@q.Id" class="text-decoration-none text-dark">@q.Title</a>
+                            </h2>
+                            <p class="small text-muted mb-2">
+                                @(q.Content.Length > 180 ? q.Content[..180] + "..." : q.Content)
+                            </p>
+                            <div class="small text-secondary">
+                                <span><i class="bi bi-person me-1"></i>@q.Author.FullName</span>
+                                <span class="mx-2">•</span>
+                                <span>@q.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+                        </div>
+                        <div class="text-end text-nowrap small text-muted">
+                            <div class="badge bg-light text-dark border d-block mb-1">@q.Answers.Count(a => !a.IsHidden) trả lời</div>
+                            <div><i class="bi bi-eye me-1"></i>@q.ViewCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang câu hỏi">
+            <ul class="pagination justify-content-center">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                        <a class="page-link" href="?page=@i" data-page="@i">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

@@ -1,0 +1,54 @@
+@model List<CommunityAnswer>
+@{
+    var canAccept = ViewBag.CanAcceptAnswer is bool b && b;
+}
+
+@if (!Model.Any())
+{
+    <p class="text-muted small mb-0">Chưa có phản hồi nào. Hãy là người đầu tiên chia sẻ giải pháp!</p>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var ans in Model)
+        {
+            <div class="p-3 rounded-3 border @(ans.IsAccepted ? "border-success bg-success bg-opacity-10" : "bg-light-subtle")">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <strong>@ans.Author.FullName</strong>
+                        @if (ans.IsExpertAnswer)
+                        {
+                            <span class="badge bg-primary"><i class="bi bi-patch-check-fill me-1"></i>Chuyên gia</span>
+                        }
+                        @if (ans.IsAccepted)
+                        {
+                            <span class="badge bg-success"><i class="bi bi-check2-all me-1"></i>Giải pháp được chấp nhận</span>
+                        }
+                    </div>
+                    <small class="text-muted">@ans.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                </div>
+
+                <div class="mb-3" style="white-space: pre-line;">@ans.Content</div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-upvote-answer" data-answer-id="@ans.Id">
+                            <i class="bi bi-hand-thumbs-up me-1"></i>Hữu ích (<span class="upvote-count">@ans.Upvotes</span>)
+                        </button>
+                        @if (canAccept && !ans.IsAccepted)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-success btn-accept-answer" data-answer-id="@ans.Id">
+                                <i class="bi bi-check2-circle me-1"></i>Chọn làm giải pháp
+                            </button>
+                        }
+                    }
+                    else
+                    {
+                        <span class="small text-muted"><i class="bi bi-hand-thumbs-up me-1"></i>@ans.Upvotes hữu ích</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

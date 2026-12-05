@@ -1,0 +1,104 @@
+@model AdminModerationViewModel
+@{
+    ViewData["Title"] = "Kiểm duyệt nội dung";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Kiểm duyệt Nội dung (AJAX)</h1>
+        <p class="text-muted small mb-0">Duyệt, ghim, ẩn hoặc xóa câu hỏi, phản hồi cộng đồng và đánh giá chuyên gia</p>
+    </div>
+    <a asp-action="Dashboard" class="btn btn-outline-primary btn-sm">Quay lại Dashboard</a>
+</div>
+
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <h2 class="h5 fw-bold mb-3">Câu hỏi cộng đồng (@Model.Questions.Count)</h2>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tiêu đề</th>
+                    <th>Danh mục</th>
+                    <th>Tác giả</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác nhanh</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var q in Model.Questions)
+                {
+                    <tr>
+                        <td>
+                            <a asp-controller="Community" asp-action="Details" asp-route-id="@q.Id" class="fw-semibold text-decoration-none">@q.Title</a>
+                            @if (q.IsPinned)
+                            {
+                                <span class="badge bg-warning text-dark ms-1">Ghim</span>
+                            }
+                        </td>
+                        <td>@q.Category.Name</td>
+                        <td>@q.Author.FullName</td>
+                        <td>
+                            <span class="badge @(q.Status == QuestionStatus.Pending ? "bg-warning text-dark" : q.Status == QuestionStatus.Hidden ? "bg-secondary" : "bg-success")">
+                                @q.Status
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (q.Status == QuestionStatus.Pending)
+                            {
+                                <button type="button" class="btn btn-sm btn-success btn-moderate-question" data-id="@q.Id" data-op="approve">Duyệt</button>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-warning btn-moderate-question" data-id="@q.Id" data-op="pin">
+                                @(q.IsPinned ? "Bỏ ghim" : "Ghim")
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary btn-moderate-question" data-id="@q.Id" data-op="hide">
+                                @(q.Status == QuestionStatus.Hidden ? "Hiện" : "Ẩn")
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-moderate-question" data-id="@q.Id" data-op="delete">Xóa</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Phản hồi cộng đồng gần đây</h2>
+            <div class="list-group list-group-flush small">
+                @foreach (var a in Model.Answers)
+                {
+                    <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fw-semibold">@a.Author.FullName <span class="text-muted fw-normal">• @a.Question.Title</span></div>
+                            <div class="text-muted">@(a.Content.Length > 100 ? a.Content[..100] + "..." : a.Content)</div>
+                        </div>
+                        <button type="button" class="btn btn-sm @(a.IsHidden ? "btn-success" : "btn-outline-secondary") btn-moderate-answer text-nowrap" data-id="@a.Id">
+                            @(a.IsHidden ? "Hiện" : "Ẩn")
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Đánh giá chuyên gia (@Model.Reviews.Count)</h2>
+            <div class="list-group list-group-flush small">
+                @foreach (var r in Model.Reviews)
+                {
+                    <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fw-semibold">@r.User.FullName → @r.ExpertProfile.User.FullName (@r.Rating★)</div>
+                            <div class="text-muted">@r.Comment</div>
+                        </div>
+                        <button type="button" class="btn btn-sm @(r.IsHidden ? "btn-success" : "btn-outline-secondary") btn-moderate-review text-nowrap" data-id="@r.Id">
+                            @(r.IsHidden ? "Hiện" : "Ẩn")
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

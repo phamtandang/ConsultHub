@@ -1,0 +1,69 @@
+@model Category
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a asp-action="Index">Danh mục</a></li>
+        <li class="breadcrumb-item active">@Model.Name</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <div class="icon-circle bg-primary bg-opacity-10 text-primary">
+            <i class="bi @Model.IconClass"></i>
+        </div>
+        <div>
+            <h1 class="h3 fw-bold mb-1">@Model.Name</h1>
+            <p class="text-muted mb-0">@Model.Description</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Chuyên gia thuộc lĩnh vực (@Model.Experts.Count)</h2>
+            @if (!Model.Experts.Any())
+            {
+                <p class="text-muted small mb-0">Chưa có chuyên gia nào trong lĩnh vực này.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var exp in Model.Experts)
+                    {
+                        <a asp-controller="Experts" asp-action="Details" asp-route-id="@exp.Id" class="list-group-item list-group-item-action px-0">
+                            <div class="fw-semibold">@exp.User.FullName</div>
+                            <div class="small text-muted">@exp.Title • @exp.YearsOfExperience năm KN</div>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Câu hỏi cộng đồng liên quan (@Model.CommunityQuestions.Count)</h2>
+            @if (!Model.CommunityQuestions.Any())
+            {
+                <p class="text-muted small mb-0">Chưa có câu hỏi nào.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var q in Model.CommunityQuestions)
+                    {
+                        <a asp-controller="Community" asp-action="Details" asp-route-id="@q.Id" class="list-group-item list-group-item-action px-0">
+                            <div class="fw-semibold">@q.Title</div>
+                            <div class="small text-muted">@q.Author.FullName • @q.ViewCount lượt xem</div>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,72 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-sm p-4">
+            <div class="text-center mb-4">
+                <div class="icon-circle bg-primary bg-opacity-10 text-primary mx-auto mb-2">
+                    <i class="bi bi-box-arrow-in-right"></i>
+                </div>
+                <h1 class="h4 fw-bold mb-1">Đăng nhập ConsultHub</h1>
+                <p class="text-muted small mb-0">Truy cập phiên tư vấn 1-1 và đóng góp cộng đồng</p>
+            </div>
+
+            <form asp-action="Login" method="post">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-semibold"></label>
+                    <input asp-for="Email" class="form-control" id="login-email" placeholder="name@example.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label fw-semibold"></label>
+                    <input asp-for="Password" class="form-control" id="login-password" placeholder="••••••" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small"></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">Đăng nhập</button>
+            </form>
+
+            <hr class="my-4" />
+            <div class="small">
+                <div class="fw-semibold text-muted mb-2"><i class="bi bi-lightning-fill text-warning me-1"></i>Điền nhanh tài khoản Demo:</div>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger text-start" onclick="fillDemoLogin('admin@consulthub.vn','Admin@123')">
+                        <strong>Admin:</strong> admin@consulthub.vn (Admin@123)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success text-start" onclick="fillDemoLogin('expert.it@consulthub.vn','Expert@123')">
+                        <strong>Chuyên gia CNTT:</strong> expert.it@consulthub.vn (Expert@123)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary text-start" onclick="fillDemoLogin('user1@consulthub.vn','User@123')">
+                        <strong>Người dùng:</strong> user1@consulthub.vn (User@123)
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-center mt-3 small">
+                Chưa có tài khoản? <a asp-action="Register" class="fw-semibold text-decoration-none">Đăng ký ngay</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function fillDemoLogin(email, password) {
+            document.getElementById('login-email').value = email;
+            document.getElementById('login-password').value = password;
+        }
+    </script>
+}

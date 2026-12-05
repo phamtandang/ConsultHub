@@ -1,0 +1,65 @@
+@model ExpertListViewModel
+@{
+    ViewData["Title"] = "Đội ngũ Chuyên gia";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Đội ngũ Chuyên gia Tư vấn</h1>
+        <p class="text-muted small mb-0">Tìm kiếm và lọc chuyên gia theo lĩnh vực bằng AJAX Partial View không tải lại trang</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Thêm chuyên gia</a>
+        }
+        else if (User.IsInRole("User"))
+        {
+            <a asp-action="Apply" class="btn btn-outline-success"><i class="bi bi-award me-1"></i>Đăng ký làm Chuyên gia</a>
+        }
+    </div>
+</div>
+
+<form id="expert-filter-form" method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Từ khóa</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Tên, chức danh, chuyên môn..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Lĩnh vực</label>
+            <select name="categoryId" class="form-select">
+                <option value="">-- Tất cả lĩnh vực --</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Kinh nghiệm</label>
+            <select name="minYears" class="form-select">
+                <option value="">Tất cả</option>
+                <option value="3" selected="@(Model.MinYears == 3)">Từ 3+ năm</option>
+                <option value="5" selected="@(Model.MinYears == 5)">Từ 5+ năm</option>
+                <option value="10" selected="@(Model.MinYears == 10)">Từ 10+ năm</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Sắp xếp</label>
+            <select name="sortBy" class="form-select">
+                <option value="rating" selected="@(Model.SortBy == "rating")">Đánh giá cao</option>
+                <option value="experience" selected="@(Model.SortBy == "experience")">Kinh nghiệm</option>
+                <option value="fee_asc" selected="@(Model.SortBy == "fee_asc")">Phí thấp nhất</option>
+                <option value="newest" selected="@(Model.SortBy == "newest")">Mới nhất</option>
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button type="submit" class="btn btn-primary" title="Lọc"><i class="bi bi-funnel"></i></button>
+        </div>
+    </div>
+</form>
+
+<div id="expert-results-container">
+    <partial name="_ExpertListPartial" model="Model" />
+</div>

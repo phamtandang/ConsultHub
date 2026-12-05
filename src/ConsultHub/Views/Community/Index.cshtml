@@ -1,0 +1,65 @@
+@model CommunityListViewModel
+@{
+    ViewData["Title"] = "Cộng đồng Hỏi - Đáp";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Cộng đồng Tư vấn &amp; Hỏi Đáp</h1>
+        <p class="text-muted small mb-0">Đặt câu hỏi công khai, tìm kiếm giải pháp từ chuyên gia và thành viên</p>
+    </div>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>Đặt câu hỏi mới
+        </a>
+    }
+    else
+    {
+        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập để đặt câu hỏi
+        </a>
+    }
+</div>
+
+<form id="community-filter-form" method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Tìm kiếm</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Từ khóa tiêu đề, nội dung, tag..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Danh mục</label>
+            <select name="categoryId" class="form-select">
+                <option value="">-- Tất cả danh mục --</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Trạng thái</label>
+            <select name="statusFilter" class="form-select">
+                <option value="">Tất cả</option>
+                <option value="resolved" selected="@(Model.StatusFilter == "resolved")">Đã giải quyết</option>
+                <option value="unanswered" selected="@(Model.StatusFilter == "unanswered")">Chưa có trả lời</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Sắp xếp</label>
+            <select name="sortBy" class="form-select">
+                <option value="newest" selected="@(Model.SortBy == "newest")">Mới nhất</option>
+                <option value="views" selected="@(Model.SortBy == "views")">Xem nhiều</option>
+                <option value="answers" selected="@(Model.SortBy == "answers")">Nhiều trả lời</option>
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button type="submit" class="btn btn-primary" title="Lọc"><i class="bi bi-search"></i></button>
+        </div>
+    </div>
+</form>
+
+<div id="community-results-container">
+    <partial name="_QuestionListPartial" model="Model" />
+</div>

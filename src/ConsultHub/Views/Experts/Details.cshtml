@@ -1,0 +1,101 @@
+@model ExpertProfile
+@{
+    ViewData["Title"] = Model.User.FullName;
+    var initials = string.Join("", Model.User.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a asp-action="Index">Chuyên gia</a></li>
+        <li class="breadcrumb-item active">@Model.User.FullName</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <div class="avatar-initials" style="width:68px;height:68px;font-size:1.4rem;">@initials</div>
+                <div class="flex-grow-1">
+                    <h1 class="h3 fw-bold mb-1">@Model.User.FullName</h1>
+                    <div class="text-primary fw-semibold">@Model.Title — @Model.Organization</div>
+                    <div class="small text-muted mt-1">
+                        <span class="badge bg-primary bg-opacity-10 text-primary me-1">@Model.Category.Name</span>
+                        <span><i class="bi bi-briefcase me-1"></i>@Model.YearsOfExperience năm kinh nghiệm</span>
+                    </div>
+                </div>
+                @if (Model.IsApproved && Model.IsAvailable)
+                {
+                    <a asp-controller="Consultations" asp-action="Create" asp-route-expertId="@Model.Id" class="btn btn-primary">
+                        <i class="bi bi-calendar2-plus me-1"></i>Đặt lịch tư vấn 1-1
+                    </a>
+                }
+            </div>
+
+            <h2 class="h6 fw-bold mt-3">Lĩnh vực chuyên sâu</h2>
+            <p class="text-muted">@Model.Specialty</p>
+
+            <h2 class="h6 fw-bold mt-3">Giới thiệu &amp; Kinh nghiệm</h2>
+            <p class="text-muted mb-0">@(Model.Bio ?? "Chưa cập nhật tiểu sử.")</p>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4">
+            <h2 class="h5 fw-bold mb-3">Đánh giá từ người dùng (@Model.Reviews.Count)</h2>
+            @if (!Model.Reviews.Any())
+            {
+                <p class="text-muted small mb-0">Chưa có đánh giá nào cho chuyên gia này.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var rev in Model.Reviews.OrderByDescending(r => r.CreatedAt))
+                    {
+                        <div class="list-group-item px-0">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong>@rev.User.FullName</strong>
+                                <span class="text-warning">
+                                    @for (int s = 0; s < rev.Rating; s++)
+                                    {
+                                        <i class="bi bi-star-fill"></i>
+                                    }
+                                </span>
+                            </div>
+                            <p class="small text-muted mb-1">@rev.Comment</p>
+                            <small class="text-secondary">@rev.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</small>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4">
+            <h3 class="h6 fw-bold mb-3">Thông tin phiên tư vấn</h3>
+            <ul class="list-unstyled small mb-3">
+                <li class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted">Phí tư vấn:</span>
+                    <strong class="text-success">@(Model.ConsultationFee == 0 ? "Miễn phí" : $"{Model.ConsultationFee:N0} VNĐ")</strong>
+                </li>
+                <li class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted">Đánh giá trung bình:</span>
+                    <strong>@(Model.TotalReviews > 0 ? $"{Model.RatingAverage:0.0} / 5.0" : "Chưa có")</strong>
+                </li>
+                <li class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted">Trạng thái:</span>
+                    <strong>@(Model.IsAvailable ? "Sẵn sàng nhận lịch" : "Tạm ngưng")</strong>
+                </li>
+            </ul>
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="d-flex gap-2">
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-primary flex-grow-1">Chỉnh sửa</a>
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Xác nhận xóa chuyên gia này?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+</div>

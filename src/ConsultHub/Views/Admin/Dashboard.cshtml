@@ -1,0 +1,174 @@
+@using System.Text.Json
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Quản trị";
+    var s = Model.Stats;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Dashboard Thống kê &amp; Hiệu năng Cache</h1>
+        <p class="text-muted small mb-0">Theo dõi hoạt động tư vấn, kiểm chứng IMemoryCache / IDistributedCache và xuất báo cáo</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <form asp-action="ClearCache" method="post">
+            <button type="submit" class="btn btn-outline-warning">
+                <i class="bi bi-arrow-repeat me-1"></i>Xóa Cache &amp; Đo lại
+            </button>
+        </form>
+        <a asp-action="ExportReportCsv" class="btn btn-outline-success">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất CSV
+        </a>
+        <a asp-action="ReportPrint" class="btn btn-primary">
+            <i class="bi bi-printer me-1"></i>Báo cáo in
+        </a>
+    </div>
+</div>
+
+<!-- Cache Telemetry Banner -->
+<div class="alert @(Model.IsCacheHit ? "alert-success" : "alert-info") border-0 shadow-sm d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <strong><i class="bi bi-speedometer2 me-2"></i>Trạng thái Cache Dashboard:</strong>
+        <span class="badge @(Model.IsCacheHit ? "bg-success" : "bg-primary") ms-1">
+            @(Model.IsCacheHit ? "CACHE HIT" : "CACHE MISS")
+        </span>
+        <span class="ms-2 small">Nguồn dữ liệu: <strong>@Model.CacheLayer</strong> • Thời gian tải: <strong>@Model.ElapsedMs ms</strong></span>
+    </div>
+    <small class="text-muted">Tính toán lúc: @s.ComputedAtUtc.ToLocalTime().ToString("HH:mm:ss dd/MM/yyyy")</small>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card shadow-sm p-3 bg-white">
+            <div class="small text-muted">Người dùng hệ thống</div>
+            <div class="fs-2 fw-bold text-primary">@s.TotalUsers</div>
+            <div class="small text-secondary">@s.TotalCategories danh mục đang quản lý</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card shadow-sm p-3 bg-white">
+            <div class="small text-muted">Chuyên gia tư vấn</div>
+            <div class="fs-2 fw-bold text-success">@s.TotalExperts</div>
+            <div class="small text-warning fw-semibold">@s.PendingExperts hồ sơ chờ duyệt</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card shadow-sm p-3 bg-white">
+            <div class="small text-muted">Phiên tư vấn 1-1</div>
+            <div class="fs-2 fw-bold text-info">@s.TotalSessions</div>
+            <div class="small text-secondary">@s.CompletedSessions hoàn thành • @s.InProgressSessions đang chạy</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card shadow-sm p-3 bg-white">
+            <div class="small text-muted">Cộng đồng &amp; Đánh giá</div>
+            <div class="fs-2 fw-bold text-dark">@s.TotalQuestions <span class="fs-6 text-muted">câu hỏi</span></div>
+            <div class="small text-warning"><i class="bi bi-star-fill me-1"></i>TB @s.AverageExpertRating.ToString("0.00")/5.0 (@s.PendingQuestions chờ duyệt)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h6 fw-bold mb-3">Thống kê theo Danh mục Tư vấn</h2>
+            <canvas id="categoryChart" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h6 fw-bold mb-3">Tỷ trọng Trạng thái Phiên 1-1</h2>
+            <canvas id="statusChart" height="180"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h6 fw-bold mb-3">Top Chuyên gia Nổi bật</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Chuyên gia</th>
+                            <th>Lĩnh vực</th>
+                            <th class="text-center">Số phiên</th>
+                            <th class="text-end">Đánh giá</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var exp in s.TopExperts)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@exp.FullName</td>
+                                <td class="small text-muted">@exp.CategoryName</td>
+                                <td class="text-center">@exp.SessionCount</td>
+                                <td class="text-end"><i class="bi bi-star-fill text-warning me-1"></i>@exp.RatingAverage.ToString("0.0") (@exp.TotalReviews)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <h2 class="h6 fw-bold mb-3">Nhật ký Thông báo Email (Mô phỏng)</h2>
+            @if (!Model.RecentNotifications.Any())
+            {
+                <p class="small text-muted mb-0">Chưa có thông báo mới phát sinh trong phiên chạy hiện tại.</p>
+            }
+            else
+            {
+                <div class="list-group list-group-flush small">
+                    @foreach (var n in Model.RecentNotifications)
+                    {
+                        <div class="list-group-item px-0">
+                            <div class="fw-semibold text-primary">@n.Subject</div>
+                            <div class="text-muted">Tới: @n.RecipientEmail • @n.SentAtUtc.ToLocalTime().ToString("HH:mm:ss")</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        if (typeof Chart !== 'undefined') {
+            const catLabels = @Html.Raw(JsonSerializer.Serialize(s.CategoryStats.Select(c => c.CategoryName)));
+            const catSessions = @Html.Raw(JsonSerializer.Serialize(s.CategoryStats.Select(c => c.SessionCount)));
+            const catQuestions = @Html.Raw(JsonSerializer.Serialize(s.CategoryStats.Select(c => c.QuestionCount)));
+
+            new Chart(document.getElementById('categoryChart'), {
+                type: 'bar',
+                data: {
+                    labels: catLabels,
+                    datasets: [
+                        { label: 'Phiên 1-1', data: catSessions, backgroundColor: '#2563eb' },
+                        { label: 'Câu hỏi cộng đồng', data: catQuestions, backgroundColor: '#0ea5e9' }
+                    ]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+
+            new Chart(document.getElementById('statusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Chờ xác nhận', 'Đang tư vấn', 'Hoàn thành', 'Đã hủy'],
+                    datasets: [{
+                        data: [@s.PendingSessions, @s.InProgressSessions, @s.CompletedSessions, @s.CancelledSessions],
+                        backgroundColor: ['#f59e0b', '#0ea5e9', '#16a34a', '#64748b']
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+    </script>
+}

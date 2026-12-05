@@ -1,0 +1,72 @@
+@model DashboardStatsData
+@{
+    ViewData["Title"] = "Báo cáo Thống kê Hệ thống";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <h1 class="h4 fw-bold mb-0">Báo cáo Thống kê Tổng hợp — ConsultHub</h1>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>In / Xuất PDF
+        </button>
+        <a asp-action="Dashboard" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm p-4">
+    <div class="text-center mb-4">
+        <h2 class="h4 fw-bold mb-1">BÁO CÁO HOẠT ĐỘNG HỆ THỐNG TƯ VẤN TRỰC TUYẾN</h2>
+        <p class="small text-muted mb-0">Ngày xuất báo cáo: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-3"><div class="p-3 border rounded"><strong>@Model.TotalUsers</strong><div class="small text-muted">Người dùng</div></div></div>
+        <div class="col-3"><div class="p-3 border rounded"><strong>@Model.TotalExperts</strong><div class="small text-muted">Chuyên gia</div></div></div>
+        <div class="col-3"><div class="p-3 border rounded"><strong>@Model.TotalSessions</strong><div class="small text-muted">Phiên tư vấn</div></div></div>
+        <div class="col-3"><div class="p-3 border rounded"><strong>@Model.TotalQuestions</strong><div class="small text-muted">Câu hỏi cộng đồng</div></div></div>
+    </div>
+
+    <h3 class="h6 fw-bold mb-2">1. Thống kê theo danh mục lĩnh vực</h3>
+    <table class="table table-bordered table-sm mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>Danh mục</th>
+                <th class="text-center">Số chuyên gia</th>
+                <th class="text-center">Số phiên 1-1</th>
+                <th class="text-center">Số câu hỏi cộng đồng</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.CategoryStats)
+            {
+                <tr>
+                    <td>@item.CategoryName</td>
+                    <td class="text-center">@item.ExpertCount</td>
+                    <td class="text-center">@item.SessionCount</td>
+                    <td class="text-center">@item.QuestionCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h3 class="h6 fw-bold mb-2">2. Xu hướng 6 tháng gần nhất</h3>
+    <table class="table table-bordered table-sm mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>Tháng</th>
+                <th class="text-center">Phiên tư vấn mới</th>
+                <th class="text-center">Câu hỏi cộng đồng mới</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var m in Model.MonthlyTrends)
+            {
+                <tr>
+                    <td>@m.MonthLabel</td>
+                    <td class="text-center">@m.SessionCount</td>
+                    <td class="text-center">@m.QuestionCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

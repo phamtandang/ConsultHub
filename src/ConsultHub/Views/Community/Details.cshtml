@@ -1,0 +1,86 @@
+@model CommunityDetailsViewModel
+@{
+    ViewData["Title"] = Model.Question.Title;
+    var q = Model.Question;
+    ViewBag.CanAcceptAnswer = Model.CanAcceptAnswer;
+    ViewBag.QuestionId = q.Id;
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a asp-action="Index">Cộng đồng</a></li>
+        <li class="breadcrumb-item active">Chi tiết câu hỏi</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary bg-opacity-10 text-primary">@q.Category.Name</span>
+            @if (q.IsPinned)
+            {
+                <span class="badge bg-warning text-dark">Ghim nổi bật</span>
+            }
+            @if (q.Status == QuestionStatus.Resolved)
+            {
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Đã có giải pháp</span>
+            }
+        </div>
+        @if (Model.CanEditOrDelete)
+        {
+            <div class="d-flex gap-2">
+                <a asp-action="Edit" asp-route-id="@q.Id" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                <form asp-action="Delete" asp-route-id="@q.Id" method="post" onsubmit="return confirm('Xác nhận xóa câu hỏi này?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                </form>
+            </div>
+        }
+    </div>
+
+    <h1 class="h3 fw-bold mb-2">@q.Title</h1>
+    <div class="small text-muted mb-3">
+        Đăng bởi <strong>@q.Author.FullName</strong> • @q.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm") • @q.ViewCount lượt xem
+    </div>
+
+    <div class="mb-3" style="white-space: pre-line;">@q.Content</div>
+
+    @if (!string.IsNullOrWhiteSpace(q.Tags))
+    {
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var tag in q.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                <span class="badge bg-light text-secondary border">#@tag</span>
+            }
+        </div>
+    }
+</div>
+
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <h2 class="h5 fw-bold mb-3">Câu trả lời &amp; Thảo luận (@Model.Answers.Count)</h2>
+    <div id="community-answers-container">
+        <partial name="_AnswerListPartial" model="Model.Answers" />
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm p-4">
+    <h3 class="h6 fw-bold mb-3">Đóng góp câu trả lời (AJAX)</h3>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <form id="community-answer-form">
+            <input type="hidden" name="questionId" value="@q.Id" />
+            <div class="mb-3">
+                <textarea id="community-answer-content" name="content" class="form-control" rows="3" placeholder="Chia sẻ góc nhìn hoặc giải pháp chuyên môn của bạn..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-send me-1"></i>Gửi câu trả lời
+            </button>
+        </form>
+    }
+    else
+    {
+        <p class="small text-muted mb-0">
+            Vui lòng <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">đăng nhập</a> để tham gia trả lời câu hỏi này.
+        </p>
+    }
+</div>

@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "Giới thiệu & Kiến trúc hệ thống";
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4">
+            <h1 class="h3 fw-bold text-primary mb-3">ConsultHub — Ứng dụng Tư vấn Chuyên môn Trực tuyến</h1>
+            <p class="text-muted">
+                Hệ thống được xây dựng phục vụ Bài tập lớn học phần <strong>Lập trình Web Nâng cao</strong> (Đề tài 24), Khoa Công nghệ Thông tin — Trường Đại học Mở Hà Nội, tuân thủ kiến trúc chuẩn <strong>ASP.NET Core MVC (.NET 10)</strong>.
+            </p>
+
+            <h2 class="h5 fw-bold mt-4 mb-2"><i class="bi bi-layers text-primary me-2"></i>1. Kiến trúc &amp; Công nghệ cốt lõi</h2>
+            <ul class="list-group list-group-flush mb-3">
+                <li class="list-group-item px-0"><strong>Mô hình MVC:</strong> Tách biệt rõ ràng Models (Entities &amp; ViewModels), Services, Controllers và Razor Views + Bootstrap 5.</li>
+                <li class="list-group-item px-0"><strong>Dữ liệu EF Core + SQLite:</strong> 8 bảng nghiệp vụ liên kết chặt chẽ cùng hệ thống ASP.NET Core Identity, hỗ trợ Migration &amp; Seeding tự động.</li>
+                <li class="list-group-item px-0"><strong>AJAX / Fetch API + Partial View:</strong> Lọc &amp; phân trang chuyên gia, hỏi đáp cộng đồng, nhắn tin tư vấn 1-1 và kiểm duyệt nhanh không cần tải lại trang.</li>
+            </ul>
+
+            <h2 class="h5 fw-bold mt-4 mb-2"><i class="bi bi-shield-check text-success me-2"></i>2. Bảo mật &amp; Phân quyền (RBAC)</h2>
+            <ul class="list-group list-group-flush mb-3">
+                <li class="list-group-item px-0"><strong>ASP.NET Core Identity:</strong> Xác thực người dùng và phân quyền 3 vai trò: <code>Admin</code>, <code>Expert</code>, <code>User</code>.</li>
+                <li class="list-group-item px-0"><strong>Chống lỗ hổng Web:</strong> Bộ lọc toàn cục <code>AutoValidateAntiforgeryTokenAttribute</code> chống CSRF, Razor HTML encoding chống XSS, bảo mật Cookie <code>HttpOnly</code> / <code>SameSite=Lax</code>, HTTP Security Headers và kiểm tra quyền sở hữu tài nguyên (chống IDOR).</li>
+            </ul>
+
+            <h2 class="h5 fw-bold mt-4 mb-2"><i class="bi bi-lightning-charge text-warning me-2"></i>3. Tối ưu hiệu năng với Caching</h2>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item px-0"><strong>IMemoryCache (L1):</strong> Cache danh mục tư vấn, top chuyên gia nổi bật, tự động vô hiệu hóa (Invalidation) khi có thao tác CRUD.</li>
+                <li class="list-group-item px-0"><strong>IDistributedCache (L2):</strong> Cache dữ liệu thống kê Dashboard Admin và đo trực tiếp thời gian Cache HIT vs MISS.</li>
+                <li class="list-group-item px-0"><strong>Response Caching:</strong> Cache phản hồi HTTP cho các endpoint công khai như <code>/Home/About</code> và <code>/Home/PublicStats</code>.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4 mb-3">
+            <h3 class="h6 fw-bold mb-3"><i class="bi bi-person-badge me-2 text-primary"></i>Tài khoản Demo nhanh</h3>
+            <div class="small">
+                <p class="mb-2"><strong>Admin:</strong><br /><code>admin@consulthub.vn</code> / <code>Admin@123</code></p>
+                <p class="mb-2"><strong>Chuyên gia CNTT:</strong><br /><code>expert.it@consulthub.vn</code> / <code>Expert@123</code></p>
+                <p class="mb-0"><strong>Người dùng:</strong><br /><code>user1@consulthub.vn</code> / <code>User@123</code></p>
+            </div>
+            <hr />
+            <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-sm w-100">Đi tới trang Đăng nhập</a>
+        </div>
+    </div>
+</div>

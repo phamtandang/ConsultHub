@@ -1,0 +1,133 @@
+@model ConsultationDetailsViewModel
+@{
+    ViewData["Title"] = $"Phiên {Model.Session.Code}";
+    var s = Model.Session;
+    var (badgeCls, statusText) = s.Status switch
+    {
+        ConsultationStatus.Pending => ("bg-warning text-dark", "Chờ xác nhận"),
+        ConsultationStatus.InProgress => ("bg-info text-dark", "Đang tư vấn"),
+        ConsultationStatus.Completed => ("bg-success", "Hoàn thành"),
+        _ => ("bg-secondary", "Đã hủy")
+    };
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a asp-action="Index">Tư vấn 1-1</a></li>
+        <li class="breadcrumb-item active">@s.Code</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-primary">@s.Code</span>
+                <span class="badge @badgeCls">@statusText</span>
+            </div>
+            <h1 class="h5 fw-bold mb-2">@s.Subject</h1>
+            <p class="small text-muted mb-3">@s.Description</p>
+
+            <ul class="list-unstyled small border-top pt-3 mb-3">
+                <li class="mb-2"><strong>Lĩnh vực:</strong> @s.Category.Name</li>
+                <li class="mb-2"><strong>Người yêu cầu:</strong> @s.User.FullName</li>
+                <li class="mb-2"><strong>Chuyên gia:</strong> @s.ExpertProfile.User.FullName</li>
+                <li class="mb-2"><strong>Thời gian hẹn:</strong> @s.ScheduledAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</li>
+                <li><strong>Phí dự kiến:</strong> @(s.ExpertProfile.ConsultationFee == 0 ? "Miễn phí" : $"{s.ExpertProfile.ConsultationFee:N0} VNĐ")</li>
+            </ul>
+
+            @if (Model.CanManageStatus && s.Status != ConsultationStatus.Completed && s.Status != ConsultationStatus.Cancelled)
+            {
+                <div class="d-grid gap-2 border-top pt-3">
+                    @if (s.Status == ConsultationStatus.Pending)
+                    {
+                        <form asp-action="UpdateStatus" method="post">
+                            <input type="hidden" name="id" value="@s.Id" />
+                            <input type="hidden" name="newStatus" value="@ConsultationStatus.InProgress" />
+                            <button type="submit" class="btn btn-sm btn-info w-100 fw-semibold">Bắt đầu phiên tư vấn</button>
+                        </form>
+                    }
+                    <form asp-action="UpdateStatus" method="post">
+                        <input type="hidden" name="id" value="@s.Id" />
+                        <input type="hidden" name="newStatus" value="@ConsultationStatus.Completed" />
+                        <button type="submit" class="btn btn-sm btn-success w-100 fw-semibold">Đánh dấu Hoàn thành</button>
+                    </form>
+                </div>
+            }
+
+            @if (Model.CanCancel)
+            {
+                <form asp-action="UpdateStatus" method="post" class="mt-2" onsubmit="return confirm('Xác nhận hủy phiên tư vấn này?');">
+                    <input type="hidden" name="id" value="@s.Id" />
+                    <input type="hidden" name="newStatus" value="@ConsultationStatus.Cancelled" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">Hủy lịch hẹn</button>
+                </form>
+            }
+        </div>
+
+        @if (Model.CanReview)
+        {
+            <div class="card border-0 shadow-sm p-4">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-star-fill text-warning me-1"></i>Đánh giá Chuyên gia</h2>
+                <form asp-action="SubmitReview" method="post">
+                    <input type="hidden" name="sessionId" value="@s.Id" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Mức độ hài lòng (1–5 sao)</label>
+                        <select name="rating" class="form-select form-select-sm">
+                            <option value="5">5 sao — Xuất sắc</option>
+                            <option value="4">4 sao — Rất tốt</option>
+                            <option value="3">3 sao — Khá</option>
+                            <option value="2">2 sao — Trung bình</option>
+                            <option value="1">1 sao — Chưa hài lòng</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nhận xét</label>
+                        <textarea name="comment" class="form-control form-control-sm" rows="3" placeholder="Chia sẻ trải nghiệm tư vấn của bạn..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-warning w-100 fw-semibold">Gửi đánh giá</button>
+                </form>
+            </div>
+        }
+        else if (s.Review != null)
+        {
+            <div class="card border-0 shadow-sm p-4 bg-success bg-opacity-10">
+                <h2 class="h6 fw-bold text-success mb-2"><i class="bi bi-check-circle-fill me-1"></i>Đã đánh giá (@s.Review.Rating/5 sao)</h2>
+                <p class="small mb-0">@s.Review.Comment</p>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold mb-0"><i class="bi bi-chat-dots text-primary me-2"></i>Trao đổi trực tiếp (AJAX)</h2>
+                <button type="button" id="refresh-messages-btn" data-session-id="@s.Id" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Làm mới
+                </button>
+            </div>
+
+            <div id="consultation-messages-container" class="chat-thread flex-grow-1 mb-3">
+                <partial name="_MessageListPartial" model="Model.Messages" />
+            </div>
+
+            @if (s.Status != ConsultationStatus.Cancelled)
+            {
+                <form id="consultation-message-form">
+                    <input type="hidden" name="sessionId" value="@s.Id" />
+                    <div class="input-group">
+                        <input type="text" id="chat-message-content" name="content" class="form-control" placeholder="Nhập nội dung trao đổi với chuyên gia..." required />
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-send-fill me-1"></i>Gửi
+                        </button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-secondary small mb-0">Phiên tư vấn đã bị hủy. Không thể gửi thêm tin nhắn.</div>
+            }
+        </div>
+    </div>
+</div>

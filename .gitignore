@@ -1,0 +1,22 @@
+# Project documentation & local reports (excluded from repository)
+docs/
+
+# .NET build & test artifacts
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.Cache
+.vs/
+
+# Local SQLite database files (auto-created via EF Core Migrate + Seed on startup)
+*.db
+*.db-shm
+*.db-wal
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

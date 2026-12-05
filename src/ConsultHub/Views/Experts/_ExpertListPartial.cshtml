@@ -1,0 +1,100 @@
+@model ExpertListViewModel
+
+<div class="d-flex justify-content-between align-items-center mb-3 small text-muted">
+    <span>Tìm thấy <strong>@Model.TotalCount</strong> chuyên gia</span>
+    <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
+</div>
+
+@if (!Model.Experts.Any())
+{
+    <div class="card border-0 shadow-sm p-5 text-center text-muted">
+        <i class="bi bi-search fs-1 mb-2"></i>
+        <p class="mb-0">Không tìm thấy chuyên gia phù hợp với bộ lọc hiện tại.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var exp in Model.Experts)
+        {
+            var initials = string.Join("", exp.User.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border-0 shadow-sm card-hover">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="avatar-initials">@initials</div>
+                                <div>
+                                    <h5 class="h6 fw-bold mb-0">@exp.User.FullName</h5>
+                                    <div class="small text-primary">@exp.Title</div>
+                                </div>
+                            </div>
+                            @if (!exp.IsApproved)
+                            {
+                                <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                            }
+                            else if (!exp.IsAvailable)
+                            {
+                                <span class="badge bg-secondary">Tạm bận</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success bg-opacity-10 text-success">Sẵn sàng</span>
+                            }
+                        </div>
+
+                        <div class="small mb-2">
+                            <span class="badge bg-light text-dark border me-1">@exp.Category.Name</span>
+                            <span class="badge bg-light text-dark border">@exp.YearsOfExperience năm KN</span>
+                        </div>
+
+                        <p class="small text-muted mb-2"><strong>Đơn vị:</strong> @exp.Organization</p>
+                        <p class="small text-muted flex-grow-1 mb-3">@exp.Specialty</p>
+
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top small mb-3">
+                            <span>
+                                <i class="bi bi-star-fill text-warning me-1"></i>
+                                <strong>@(exp.TotalReviews > 0 ? exp.RatingAverage.ToString("0.0") : "5.0*")</strong>
+                                <span class="text-muted">(@exp.TotalReviews đánh giá)</span>
+                            </span>
+                            <span class="fw-semibold text-success">
+                                @(exp.ConsultationFee == 0 ? "Miễn phí" : $"{exp.ConsultationFee:N0} đ/phiên")
+                            </span>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <a asp-action="Details" asp-route-id="@exp.Id" class="btn btn-sm btn-outline-primary flex-grow-1">Chi tiết</a>
+                            @if (exp.IsApproved && exp.IsAvailable)
+                            {
+                                <a asp-controller="Consultations" asp-action="Create" asp-route-expertId="@exp.Id" class="btn btn-sm btn-primary flex-grow-1">Đặt lịch</a>
+                            }
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <a asp-action="Edit" asp-route-id="@exp.Id" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                                <form asp-action="ToggleApproval" asp-route-id="@exp.Id" method="post">
+                                    <button type="submit" class="btn btn-sm @(exp.IsApproved ? "btn-outline-warning" : "btn-success")">
+                                        @(exp.IsApproved ? "Ẩn" : "Duyệt")
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang chuyên gia">
+            <ul class="pagination justify-content-center">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                        <a class="page-link" href="?page=@i" data-page="@i">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

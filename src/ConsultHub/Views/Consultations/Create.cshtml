@@ -1,0 +1,64 @@
+@model ConsultationCreateViewModel
+@{
+    ViewData["Title"] = "Đặt lịch tư vấn 1-1";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4">
+            <h1 class="h4 fw-bold mb-2">Đặt lịch Tư vấn Cá nhân 1-1</h1>
+            <p class="text-muted small mb-4">Chọn chuyên gia phù hợp và mô tả vấn đề để bắt đầu phiên tư vấn bảo mật.</p>
+
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+
+                <div class="mb-3">
+                    <label asp-for="ExpertProfileId" class="form-label fw-semibold"></label>
+                    <select asp-for="ExpertProfileId" class="form-select">
+                        @foreach (var e in Model.Experts)
+                        {
+                            var feeText = e.ConsultationFee == 0 ? "Miễn phí" : $"{e.ConsultationFee:N0} đ";
+                            <option value="@e.Id">@e.User.FullName — @e.Category.Name (@feeText)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ExpertProfileId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Subject" class="form-label fw-semibold"></label>
+                    <input asp-for="Subject" class="form-control" placeholder="VD: Nhờ tư vấn tối ưu truy vấn EF Core và bảo mật CSRF" />
+                    <span asp-validation-for="Subject" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label fw-semibold"></label>
+                    <textarea asp-for="Description" class="form-control" rows="4" placeholder="Mô tả chi tiết bối cảnh và câu hỏi của bạn..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3 align-items-center">
+                    <div class="col-md-6">
+                        <label asp-for="ScheduledAt" class="form-label fw-semibold"></label>
+                        <input asp-for="ScheduledAt" type="datetime-local" class="form-control" value="@Model.ScheduledAt.ToString("yyyy-MM-ddTHH:mm")" />
+                        <span asp-validation-for="ScheduledAt" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 pt-md-4">
+                        <div class="form-check">
+                            <input asp-for="IsUrgent" class="form-check-input" />
+                            <label asp-for="IsUrgent" class="form-check-label fw-semibold text-danger"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Xác nhận đặt lịch</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

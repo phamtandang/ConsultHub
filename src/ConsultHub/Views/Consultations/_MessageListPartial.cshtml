@@ -1,0 +1,27 @@
+@model List<ConsultationMessage>
+@inject UserManager<ApplicationUser> UserManager
+@{
+    var currentUserId = UserManager.GetUserId(User);
+}
+
+@if (!Model.Any())
+{
+    <p class="text-muted text-center small my-4">Chưa có tin nhắn nào trong phiên tư vấn này.</p>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var msg in Model)
+        {
+            var isMine = msg.SenderId == currentUserId;
+            <div class="d-flex flex-column @(isMine ? "align-items-end" : "align-items-start")">
+                <div class="small text-muted mb-1">
+                    <strong>@msg.Sender.FullName</strong> • @msg.SentAt.ToLocalTime().ToString("dd/MM HH:mm")
+                </div>
+                <div class="chat-bubble @(isMine ? "chat-bubble-self" : "chat-bubble-other") shadow-sm">
+                    <div class="small" style="white-space: pre-line;">@msg.Content</div>
+                </div>
+            </div>
+        }
+    </div>
+}
