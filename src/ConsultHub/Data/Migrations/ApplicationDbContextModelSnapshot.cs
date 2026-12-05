@@ -241,6 +241,10 @@ namespace ConsultHub.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ClientMessageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -248,6 +252,9 @@ namespace ConsultHub.Data.Migrations
 
                     b.Property<bool>("IsRead")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("SenderId")
                         .IsRequired()
@@ -263,7 +270,11 @@ namespace ConsultHub.Data.Migrations
 
                     b.HasIndex("SenderId");
 
-                    b.HasIndex("SessionId");
+                    b.HasIndex("SessionId", "ClientMessageId")
+                        .IsUnique()
+                        .HasFilter("[ClientMessageId] IS NOT NULL");
+
+                    b.HasIndex("SessionId", "SentAt", "Id");
 
                     b.ToTable("ConsultationMessages");
                 });

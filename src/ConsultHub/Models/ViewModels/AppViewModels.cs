@@ -185,10 +185,48 @@ public class ConsultationCreateViewModel
     public List<ExpertProfile> Experts { get; set; } = new();
 }
 
+public class ConsultationListItemViewModel
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public string UserFullName { get; set; } = string.Empty;
+    public string ExpertFullName { get; set; } = string.Empty;
+    public string CounterpartyName { get; set; } = string.Empty;
+    public string? LastMessagePreview { get; set; }
+    public string? LastMessageSenderName { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public ConsultationStatus Status { get; set; }
+    public bool IsUrgent { get; set; }
+    public bool IsCurrentUserExpert { get; set; }
+    public int MessageCount { get; set; }
+    public int UnreadCount { get; set; }
+}
+
+public class ConsultationInboxViewModel
+{
+    public List<ConsultationListItemViewModel> Rooms { get; set; } = new();
+    public ConsultationStatus? StatusFilter { get; set; }
+    public string? Search { get; set; }
+    public bool UnreadOnly { get; set; }
+    public int TotalCount { get; set; }
+    public int WaitingCount { get; set; }
+    public int ActiveCount { get; set; }
+    public int UnreadRoomCount { get; set; }
+    public int TotalUnreadMessages { get; set; }
+}
+
 public class ConsultationDetailsViewModel
 {
     public ConsultationSession Session { get; set; } = null!;
-    public List<ConsultationMessage> Messages { get; set; } = new();
+    public IReadOnlyList<ChatMessageDto> Messages { get; set; } = Array.Empty<ChatMessageDto>();
+    public IReadOnlyList<ConsultationListItemViewModel> SidebarRooms { get; set; } = Array.Empty<ConsultationListItemViewModel>();
+    public bool HasMoreMessages { get; set; }
+    public int? NextBeforeId { get; set; }
+    public string CurrentUserId { get; set; } = string.Empty;
+    public string CurrentUserFullName { get; set; } = string.Empty;
     public bool CanManageStatus { get; set; }
     public bool CanCancel { get; set; }
     public bool CanReview { get; set; }
@@ -222,6 +260,8 @@ public class AdminDashboardViewModel
     public double ElapsedMs { get; set; }
     public string CacheLayer { get; set; } = string.Empty;
     public IReadOnlyList<NotificationRecord> RecentNotifications { get; set; } = Array.Empty<NotificationRecord>();
+    public NotificationQueueMetrics? QueueMetrics { get; set; }
+    public InfrastructureStatus? Infrastructure { get; set; }
 }
 
 public class AdminModerationViewModel

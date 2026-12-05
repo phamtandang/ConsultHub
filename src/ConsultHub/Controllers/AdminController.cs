@@ -18,19 +18,25 @@ public class AdminController : Controller
     private readonly ICacheService _cache;
     private readonly IStatisticsService _stats;
     private readonly INotificationService _notifications;
+    private readonly INotificationQueue _notificationQueue;
+    private readonly InfrastructureStatus _infra;
 
     public AdminController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         ICacheService cache,
         IStatisticsService stats,
-        INotificationService notifications)
+        INotificationService notifications,
+        INotificationQueue notificationQueue,
+        InfrastructureStatus infra)
     {
         _context = context;
         _userManager = userManager;
         _cache = cache;
         _stats = stats;
         _notifications = notifications;
+        _notificationQueue = notificationQueue;
+        _infra = infra;
     }
 
     public async Task<IActionResult> Dashboard()
@@ -47,7 +53,9 @@ public class AdminController : Controller
             IsCacheHit = cachedResult.IsCacheHit,
             ElapsedMs = cachedResult.ElapsedMs,
             CacheLayer = cachedResult.CacheLayer,
-            RecentNotifications = _notifications.GetRecentNotifications(8)
+            RecentNotifications = _notifications.GetRecentNotifications(8),
+            QueueMetrics = _notificationQueue.GetMetrics(),
+            Infrastructure = _infra
         };
 
         return View(vm);

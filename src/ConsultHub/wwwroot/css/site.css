@@ -79,6 +79,98 @@ body {
     border: 1px solid #e2e8f0;
 }
 
+.chat-bubble-pending {
+    opacity: 0.72;
+}
+
+.chat-status-bar {
+    font-size: 0.82rem;
+}
+
+.notification-dropdown-menu {
+    min-width: 340px;
+    max-width: 92vw;
+}
+
+.notification-bell-list {
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.notification-bell-item {
+    display: block;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid #f1f5f9;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.15s ease;
+}
+
+.notification-bell-item:hover {
+    background-color: #f8fafc;
+}
+
+.notification-bell-item-unread {
+    background-color: #eff6ff;
+}
+
+.room-row {
+    transition: background-color 0.15s ease;
+}
+
+.room-row:hover {
+    background-color: #f8fafc;
+}
+
+.room-row-unread {
+    background-color: #eff6ff;
+    border-left: 4px solid var(--ch-primary);
+}
+
+.room-switcher-list {
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.room-switcher-item {
+    border-left: 3px solid transparent;
+}
+
+.room-switcher-active {
+    background-color: #eff6ff !important;
+    border-left-color: var(--ch-primary) !important;
+    color: inherit !important;
+}
+
+.status-dot {
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+}
+
+.status-dot-pending {
+    background-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.status-dot-active {
+    background-color: #10b981;
+}
+
+.status-dot-muted {
+    background-color: #94a3b8;
+}
+
+.realtime-toast-card {
+    min-width: 300px;
+    max-width: 360px;
+    border-left: 4px solid var(--ch-primary);
+}
+
 .stat-card {
     border: 0;
     border-radius: 1rem;

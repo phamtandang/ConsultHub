@@ -22,7 +22,7 @@ public class SecurityHeadersMiddleware
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
             "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; " +
             "img-src 'self' data: https:; " +
-            "connect-src 'self';");
+            "connect-src 'self' ws: wss:;");
 
         await _next(context);
     }

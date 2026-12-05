@@ -1,4 +1,5 @@
-@model List<ConsultationMessage>
+@using ConsultHub.Services
+@model IReadOnlyList<ChatMessageDto>
 @inject UserManager<ApplicationUser> UserManager
 @{
     var currentUserId = UserManager.GetUserId(User);
@@ -6,20 +7,29 @@
 
 @if (!Model.Any())
 {
-    <p class="text-muted text-center small my-4">Chưa có tin nhắn nào trong phiên tư vấn này.</p>
+    <p class="text-muted text-center small my-4" id="chat-empty-placeholder">Chưa có tin nhắn nào trong phiên tư vấn này.</p>
 }
 else
 {
-    <div class="d-flex flex-column gap-3">
+    <div class="d-flex flex-column gap-3" id="chat-messages-list">
         @foreach (var msg in Model)
         {
             var isMine = msg.SenderId == currentUserId;
-            <div class="d-flex flex-column @(isMine ? "align-items-end" : "align-items-start")">
-                <div class="small text-muted mb-1">
-                    <strong>@msg.Sender.FullName</strong> • @msg.SentAt.ToLocalTime().ToString("dd/MM HH:mm")
+            <div class="d-flex flex-column @(isMine ? "align-items-end" : "align-items-start") chat-message-row"
+                 data-message-id="@msg.Id"
+                 data-client-id="@msg.ClientMessageId"
+                 data-sender-id="@msg.SenderId">
+                <div class="small text-muted mb-1 msg-meta">
+                    <strong>@msg.SenderName</strong> • @msg.SentAtUtc.ToLocalTime().ToString("dd/MM HH:mm")
+                    @if (isMine)
+                    {
+                        <span class="msg-read-status ms-1 @(msg.IsRead ? "text-primary fw-semibold" : "text-muted")">
+                            @(msg.IsRead ? "✓✓ Đã xem" : "✓ Đã gửi")
+                        </span>
+                    }
                 </div>
                 <div class="chat-bubble @(isMine ? "chat-bubble-self" : "chat-bubble-other") shadow-sm">
-                    <div class="small" style="white-space: pre-line;">@msg.Content</div>
+                    <div class="small chat-bubble-content" style="white-space: pre-line;">@msg.Content</div>
                 </div>
             </div>
         }

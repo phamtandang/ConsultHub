@@ -117,7 +117,36 @@
 
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm p-4 h-100">
-            <h2 class="h6 fw-bold mb-3">Nhật ký Thông báo Email (Mô phỏng)</h2>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h6 fw-bold mb-0">Nhật ký Thông báo &amp; Hàng đợi</h2>
+                @if (Model.QueueMetrics != null)
+                {
+                    var isRmq = Model.QueueMetrics.ActiveProvider.Contains("RabbitMQ", StringComparison.OrdinalIgnoreCase);
+                    <span class="badge @(isRmq ? "bg-success" : "bg-secondary")">@Model.QueueMetrics.ActiveProvider</span>
+                }
+            </div>
+            @if (Model.Infrastructure != null)
+            {
+                <div class="d-flex flex-wrap gap-1 small mb-2">
+                    <span class="badge bg-light text-dark border">DB: @Model.Infrastructure.DatabaseProvider</span>
+                    <span class="badge bg-light text-dark border">Cache/Backplane: @Model.Infrastructure.SignalRBackplane</span>
+                </div>
+            }
+            @if (Model.QueueMetrics != null)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 small mb-3">
+                    <span class="badge bg-light text-dark border">Đã nhận: <strong>@Model.QueueMetrics.EnqueuedCount</strong></span>
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Đã xử lý: <strong>@Model.QueueMetrics.ProcessedCount</strong></span>
+                    <span class="badge bg-warning bg-opacity-10 text-dark border border-warning-subtle">Đang chờ: <strong>@Model.QueueMetrics.PendingCount</strong></span>
+                    <span class="badge @(Model.QueueMetrics.FailedCount > 0 ? "bg-danger" : "bg-light text-muted border")">DLQ/Lỗi: <strong>@Model.QueueMetrics.FailedCount</strong></span>
+                    @if (Model.QueueMetrics.ActiveProvider.Contains("RabbitMQ", StringComparison.OrdinalIgnoreCase) && Model.Infrastructure != null)
+                    {
+                        <a href="@Model.Infrastructure.RabbitMqManagementUrl" target="_blank" class="small text-decoration-none fw-semibold ms-auto">
+                            RabbitMQ UI <i class="bi bi-box-arrow-up-right"></i>
+                        </a>
+                    }
+                </div>
+            }
             @if (!Model.RecentNotifications.Any())
             {
                 <p class="small text-muted mb-0">Chưa có thông báo mới phát sinh trong phiên chạy hiện tại.</p>

@@ -22,7 +22,10 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>, IDisposable
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = $"Data Source={_tempDbPath}"
+                ["Database:Provider"] = "Sqlite",
+                ["ConnectionStrings:DefaultConnection"] = $"Data Source={_tempDbPath}",
+                ["Caching:Provider"] = "Memory",
+                ["Messaging:Provider"] = "InMemory"
             });
         });
     }

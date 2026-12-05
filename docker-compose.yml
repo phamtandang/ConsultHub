@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: consulthub-postgres
+    environment:
+      POSTGRES_DB: consulthub
+      POSTGRES_USER: consulthub
+      POSTGRES_PASSWORD: consulthub_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U consulthub -d consulthub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: consulthub-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: consulthub-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: consulthub
+      RABBITMQ_DEFAULT_PASS: consulthub_dev_password
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: consulthub-web
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__Provider: Postgres
+      ConnectionStrings__PostgresConnection: "Host=postgres;Port=5432;Database=consulthub;Username=consulthub;Password=consulthub_dev_password"
+      Caching__Provider: Redis
+      Caching__Redis__Configuration: "redis:6379,abortConnect=false"
+      Caching__Redis__InstanceName: "consulthub:"
+      Messaging__Provider: RabbitMQ
+      Messaging__RabbitMQ__HostName: rabbitmq
+      Messaging__RabbitMQ__Port: "5672"
+      Messaging__RabbitMQ__UserName: consulthub
+      Messaging__RabbitMQ__Password: consulthub_dev_password
+      Messaging__RabbitMQ__ManagementUrl: "http://localhost:15672"
+    volumes:
+      - web_data:/app/Data
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  web_data:

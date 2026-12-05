@@ -98,20 +98,433 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. AJAX Consultation 1-1 Chat Send & Refresh
+    // 3. Global Multi-Room Notifications & Real-Time SignalR 1-1 Consultation Chat
+    const isAuthenticated = document.body?.getAttribute('data-authenticated') === 'true';
+    const navBadgeEl = document.getElementById('nav-chat-unread-badge');
+    const bellBadgeEl = document.getElementById('bell-unread-badge');
+    const bellWaitingEl = document.getElementById('bell-waiting-pill');
+    const bellListEl = document.getElementById('notification-bell-list');
+    const toastContainerEl = document.getElementById('realtime-toast-container');
+    const inboxListEl = document.getElementById('consultation-inbox-list');
+    const inboxTotalUnreadEl = document.getElementById('inbox-total-unread');
+    const inboxLiveBannerEl = document.getElementById('inbox-live-banner');
+    const switcherListEl = document.getElementById('room-switcher-list');
+
+    const chatRoom = document.getElementById('consultation-room');
     const chatForm = document.getElementById('consultation-message-form');
     const chatContainer = document.getElementById('consultation-messages-container');
     const chatRefreshBtn = document.getElementById('refresh-messages-btn');
+    const loadOlderBtn = document.getElementById('load-older-messages-btn');
+    const loadMoreWrap = document.getElementById('chat-load-more-wrap');
+    const connStatusEl = document.getElementById('chat-connection-status');
+    const presenceEl = document.getElementById('chat-presence-status');
+    const latencyEl = document.getElementById('chat-latency-badge');
+    const typingEl = document.getElementById('chat-typing-indicator');
+    const typingTextEl = document.getElementById('chat-typing-text');
+    const statusBadgeEl = document.getElementById('session-status-badge');
 
-    if (chatForm && chatContainer) {
-        chatForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const contentInput = document.getElementById('chat-message-content');
-            const sessionId = chatForm.querySelector('input[name="sessionId"]').value;
-            const content = contentInput.value.trim();
-            if (!content) return;
+    const activeSessionId = chatRoom ? parseInt(chatRoom.getAttribute('data-session-id'), 10) : null;
 
-            const body = new URLSearchParams({ sessionId, content });
+    const formatTime = (isoUtc) => {
+        const d = isoUtc ? new Date(isoUtc) : new Date();
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm} ${hh}:${mi}`;
+    };
+
+    const setCounterBadge = (el, count) => {
+        if (!el) return;
+        const n = Number(count) || 0;
+        if (n > 0) {
+            el.textContent = n > 99 ? '99+' : String(n);
+            el.classList.remove('d-none');
+        } else {
+            el.textContent = '0';
+            el.classList.add('d-none');
+        }
+    };
+
+    const renderBellSummary = (summary) => {
+        if (!summary) return;
+        setCounterBadge(navBadgeEl, summary.totalUnreadMessages);
+        setCounterBadge(bellBadgeEl, summary.totalUnreadMessages);
+        if (inboxTotalUnreadEl) {
+            inboxTotalUnreadEl.textContent = String(summary.totalUnreadMessages || 0);
+        }
+
+        if (bellWaitingEl) {
+            const waiting = Number(summary.waitingRoomCount) || 0;
+            if (waiting > 0) {
+                bellWaitingEl.textContent = `${waiting} đang chờ`;
+                bellWaitingEl.classList.remove('d-none');
+            } else {
+                bellWaitingEl.classList.add('d-none');
+            }
+        }
+
+        if (!bellListEl) return;
+        bellListEl.replaceChildren();
+        const items = summary.items || [];
+        if (items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'p-3 text-center text-muted small';
+            empty.textContent = 'Không có tin nhắn chưa đọc hoặc phòng đang chờ.';
+            bellListEl.appendChild(empty);
+            return;
+        }
+
+        const unreadById = new Map();
+        items.forEach(item => {
+            unreadById.set(item.sessionId, item.unreadCount || 0);
+
+            const link = document.createElement('a');
+            link.href = `/Consultations/Details/${item.sessionId}`;
+            link.className = `notification-bell-item ${item.unreadCount > 0 ? 'notification-bell-item-unread' : ''}`;
+
+            const top = document.createElement('div');
+            top.className = 'd-flex justify-content-between align-items-center gap-2 mb-1';
+
+            const left = document.createElement('div');
+            left.className = 'd-flex align-items-center gap-1 min-w-0';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'small fw-bold text-dark text-truncate';
+            nameSpan.textContent = item.counterpartyName || item.sessionCode;
+            left.appendChild(nameSpan);
+
+            const codeBadge = document.createElement('span');
+            codeBadge.className = 'badge bg-light text-primary border';
+            codeBadge.style.fontSize = '0.68rem';
+            codeBadge.textContent = item.sessionCode;
+            left.appendChild(codeBadge);
+
+            const right = document.createElement('div');
+            right.className = 'd-flex align-items-center gap-1 flex-shrink-0';
+            if (item.status === 'Pending') {
+                const waitBadge = document.createElement('span');
+                waitBadge.className = 'badge bg-warning text-dark';
+                waitBadge.style.fontSize = '0.68rem';
+                waitBadge.textContent = 'Chờ';
+                right.appendChild(waitBadge);
+            }
+            if (item.unreadCount > 0) {
+                const uBadge = document.createElement('span');
+                uBadge.className = 'badge rounded-pill bg-danger';
+                uBadge.textContent = String(item.unreadCount);
+                right.appendChild(uBadge);
+            }
+
+            top.appendChild(left);
+            top.appendChild(right);
+
+            const subjectEl = document.createElement('div');
+            subjectEl.className = 'small text-dark text-truncate';
+            subjectEl.textContent = item.subject || '';
+
+            const previewEl = document.createElement('div');
+            previewEl.className = 'small text-muted text-truncate';
+            previewEl.textContent = item.lastMessagePreview
+                ? `${item.lastSenderName ? item.lastSenderName + ': ' : ''}${item.lastMessagePreview}`
+                : 'Phòng đang chờ xác nhận';
+
+            link.appendChild(top);
+            link.appendChild(subjectEl);
+            link.appendChild(previewEl);
+            bellListEl.appendChild(link);
+        });
+
+        // Clear zeroed unread badges inside visible inbox / switcher lists
+        [inboxListEl, switcherListEl].forEach(container => {
+            if (!container) return;
+            container.querySelectorAll('[data-session-id]').forEach(row => {
+                const sid = parseInt(row.getAttribute('data-session-id'), 10);
+                if (!unreadById.has(sid) || unreadById.get(sid) === 0) {
+                    const badge = row.querySelector('[data-role="unread-badge"]');
+                    if (badge && !badge.classList.contains('d-none')) {
+                        badge.classList.add('d-none');
+                        row.classList.remove('room-row-unread');
+                    }
+                }
+            });
+        });
+    };
+
+    const loadUnreadSummary = async () => {
+        if (!isAuthenticated) return;
+        try {
+            const res = await fetch('/Consultations/UnreadSummary');
+            if (res.ok) {
+                const summary = await res.json();
+                renderBellSummary(summary);
+            }
+        } catch {
+            // Keep UI quiet on transient network error
+        }
+    };
+
+    const showCrossRoomToast = (evt) => {
+        if (!toastContainerEl || !evt) return;
+
+        const toast = document.createElement('div');
+        toast.className = 'toast show bg-white shadow border-0 realtime-toast-card mb-2';
+        toast.setAttribute('role', 'alert');
+
+        const header = document.createElement('div');
+        header.className = 'toast-header py-2';
+
+        const icon = document.createElement('i');
+        const isNewBooking = evt.eventType === 'NewSession';
+        icon.className = isNewBooking
+            ? 'bi bi-calendar-plus-fill text-warning me-2'
+            : 'bi bi-chat-dots-fill text-primary me-2';
+        header.appendChild(icon);
+
+        const title = document.createElement('strong');
+        title.className = 'me-auto small';
+        title.textContent = isNewBooking
+            ? `Lịch tư vấn mới${evt.isUrgent ? ' (KHẨN)' : ''} • ${evt.sessionCode}`
+            : `Tin nhắn mới • ${evt.sessionCode}`;
+        header.appendChild(title);
+
+        const time = document.createElement('small');
+        time.className = 'text-muted';
+        time.textContent = formatTime(evt.sentAtUtc);
+        header.appendChild(time);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close ms-2';
+        closeBtn.setAttribute('aria-label', 'Đóng');
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toast.remove();
+        });
+        header.appendChild(closeBtn);
+
+        const body = document.createElement('a');
+        body.href = `/Consultations/Details/${evt.sessionId}`;
+        body.className = 'toast-body d-block text-decoration-none text-dark py-2';
+
+        const senderLine = document.createElement('div');
+        senderLine.className = 'small fw-semibold';
+        senderLine.textContent = `${evt.senderName}: ${evt.subject}`;
+
+        const msgLine = document.createElement('div');
+        msgLine.className = 'small text-muted text-truncate';
+        msgLine.textContent = evt.preview || 'Bấm để mở phòng tư vấn';
+
+        body.appendChild(senderLine);
+        body.appendChild(msgLine);
+
+        toast.appendChild(header);
+        toast.appendChild(body);
+        toastContainerEl.appendChild(toast);
+
+        setTimeout(() => {
+            toast.remove();
+        }, 6000);
+    };
+
+    const updateRoomListsFromNotification = (evt) => {
+        if (!evt) return;
+
+        if (inboxListEl) {
+            const row = inboxListEl.querySelector(`.room-row[data-session-id="${evt.sessionId}"]`);
+            if (row) {
+                const previewEl = row.querySelector('[data-role="preview"]');
+                const timeEl = row.querySelector('[data-role="time"]');
+                const badgeEl = row.querySelector('[data-role="unread-badge"]');
+                if (previewEl) previewEl.textContent = `${evt.senderName}: ${evt.preview}`;
+                if (timeEl) timeEl.textContent = formatTime(evt.sentAtUtc);
+                if (badgeEl) {
+                    const cnt = Number(evt.roomUnreadCount) || 1;
+                    badgeEl.textContent = `${cnt} mới`;
+                    badgeEl.classList.remove('d-none');
+                }
+                row.classList.add('room-row-unread');
+                inboxListEl.prepend(row);
+            } else if (inboxLiveBannerEl) {
+                const msgSpan = inboxLiveBannerEl.querySelector('span');
+                if (msgSpan) {
+                    msgSpan.textContent = `Có lịch tư vấn mới (${evt.sessionCode}) từ ${evt.senderName}: "${evt.subject}".`;
+                }
+                inboxLiveBannerEl.classList.remove('d-none');
+                inboxLiveBannerEl.classList.add('d-flex');
+            }
+        }
+
+        if (switcherListEl) {
+            const item = switcherListEl.querySelector(`.room-switcher-item[data-session-id="${evt.sessionId}"]`);
+            if (item) {
+                const previewEl = item.querySelector('[data-role="preview"]');
+                const badgeEl = item.querySelector('[data-role="unread-badge"]');
+                if (previewEl) previewEl.textContent = `${evt.senderName}: ${evt.preview}`;
+                if (badgeEl && activeSessionId !== evt.sessionId) {
+                    const cnt = Number(evt.roomUnreadCount) || 1;
+                    badgeEl.textContent = String(cnt);
+                    badgeEl.classList.remove('d-none');
+                }
+            }
+        }
+    };
+
+    let sharedHubConnection = null;
+    if (isAuthenticated && window.signalR) {
+        loadUnreadSummary();
+
+        sharedHubConnection = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/consultation')
+            .withAutomaticReconnect([0, 1000, 3000, 5000])
+            .build();
+
+        sharedHubConnection.on('ReceiveRoomNotification', (evt) => {
+            if (!evt) return;
+            setCounterBadge(navBadgeEl, evt.totalUnreadMessages);
+            setCounterBadge(bellBadgeEl, evt.totalUnreadMessages);
+            updateRoomListsFromNotification(evt);
+            loadUnreadSummary();
+
+            if (activeSessionId !== evt.sessionId) {
+                showCrossRoomToast(evt);
+            }
+        });
+
+        sharedHubConnection.on('UnreadSummaryUpdated', (summary) => {
+            renderBellSummary(summary);
+        });
+    } else if (isAuthenticated) {
+        loadUnreadSummary();
+    }
+
+    if (chatRoom && chatContainer) {
+        const sessionId = activeSessionId;
+        const currentUserId = chatRoom.getAttribute('data-current-user-id') || '';
+        const currentUserName = chatRoom.getAttribute('data-current-user-name') || 'Bạn';
+        const isCancelled = chatRoom.getAttribute('data-is-cancelled') === 'true';
+
+        let hubConnection = sharedHubConnection;
+        let isSignalRReady = false;
+        let typingActive = false;
+        let typingResetTimer = null;
+        let remoteTypingClearTimer = null;
+
+        const generateClientId = () => {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID();
+            }
+            return `msg-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+        };
+
+        const ensureListWrapper = () => {
+            const emptyPlaceholder = document.getElementById('chat-empty-placeholder');
+            if (emptyPlaceholder) emptyPlaceholder.remove();
+
+            let list = document.getElementById('chat-messages-list');
+            if (!list) {
+                list = document.createElement('div');
+                list.id = 'chat-messages-list';
+                list.className = 'd-flex flex-column gap-3';
+                chatContainer.appendChild(list);
+            }
+            return list;
+        };
+
+        const buildMessageElement = (msg, isPending = false) => {
+            const isMine = msg.senderId === currentUserId;
+            const row = document.createElement('div');
+            row.className = `d-flex flex-column ${isMine ? 'align-items-end' : 'align-items-start'} chat-message-row`;
+            if (msg.id) row.setAttribute('data-message-id', String(msg.id));
+            if (msg.clientMessageId) row.setAttribute('data-client-id', msg.clientMessageId);
+            row.setAttribute('data-sender-id', msg.senderId);
+
+            const meta = document.createElement('div');
+            meta.className = 'small text-muted mb-1 msg-meta';
+
+            const nameEl = document.createElement('strong');
+            nameEl.textContent = msg.senderName || currentUserName;
+            meta.appendChild(nameEl);
+            meta.appendChild(document.createTextNode(` • ${formatTime(msg.sentAtUtc)}`));
+
+            if (isMine) {
+                const readEl = document.createElement('span');
+                readEl.className = `msg-read-status ms-1 ${msg.isRead ? 'text-primary fw-semibold' : 'text-muted'}`;
+                readEl.textContent = isPending ? '⏳ Đang gửi...' : (msg.isRead ? '✓✓ Đã xem' : '✓ Đã gửi');
+                meta.appendChild(readEl);
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble ${isMine ? 'chat-bubble-self' : 'chat-bubble-other'} shadow-sm${isPending ? ' chat-bubble-pending' : ''}`;
+
+            const contentEl = document.createElement('div');
+            contentEl.className = 'small chat-bubble-content';
+            contentEl.style.whiteSpace = 'pre-line';
+            contentEl.textContent = msg.content;
+            bubble.appendChild(contentEl);
+
+            row.appendChild(meta);
+            row.appendChild(bubble);
+            return row;
+        };
+
+        const scrollToBottom = () => {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        };
+
+        const updateConnectionUi = (text, badgeClass) => {
+            if (!connStatusEl) return;
+            connStatusEl.className = `badge ${badgeClass}`;
+            connStatusEl.textContent = text;
+        };
+
+        const updatePresenceUi = (onlineUsers) => {
+            if (!presenceEl) return;
+            const others = (onlineUsers || []).filter(u => u.userId !== currentUserId);
+            if (others.length > 0) {
+                presenceEl.className = 'badge bg-success bg-opacity-10 text-success border border-success-subtle';
+                presenceEl.textContent = `● ${others.map(o => o.fullName).join(', ')} đang trực tuyến`;
+            } else {
+                presenceEl.className = 'badge bg-light text-muted border';
+                presenceEl.textContent = '○ Đối phương ngoại tuyến';
+            }
+        };
+
+        const upsertMessage = (msg, serverSaveMs = null, rttMs = null) => {
+            const list = ensureListWrapper();
+
+            // Reconcile optimistic bubble by clientMessageId if present
+            if (msg.clientMessageId) {
+                const existingOptimistic = list.querySelector(`.chat-message-row[data-client-id="${CSS.escape(msg.clientMessageId)}"]`);
+                if (existingOptimistic) {
+                    const updated = buildMessageElement(msg, false);
+                    existingOptimistic.replaceWith(updated);
+                    if (serverSaveMs != null && latencyEl) {
+                        latencyEl.textContent = rttMs != null
+                            ? `DB: ${serverSaveMs} ms • RTT: ${rttMs} ms`
+                            : `DB: ${serverSaveMs} ms`;
+                    }
+                    return;
+                }
+            }
+
+            // Skip if message ID already exists
+            if (msg.id && list.querySelector(`.chat-message-row[data-message-id="${msg.id}"]`)) {
+                return;
+            }
+
+            const el = buildMessageElement(msg, false);
+            list.appendChild(el);
+            scrollToBottom();
+
+            // If incoming message from counterparty while room is open, mark as read via SignalR
+            if (msg.senderId !== currentUserId && hubConnection && isSignalRReady) {
+                hubConnection.invoke('MarkAsRead', sessionId).catch(() => {});
+            }
+        };
+
+        const sendViaAjaxFallback = async (content, clientMessageId, contentInput) => {
+            const body = new URLSearchParams({ sessionId, content, clientMessageId });
             const res = await fetch('/Consultations/SendMessage', {
                 method: 'POST',
                 headers: {
@@ -123,24 +536,217 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (res.ok) {
                 chatContainer.innerHTML = await res.text();
-                contentInput.value = '';
-                chatContainer.scrollTop = chatContainer.scrollHeight;
+                if (contentInput) contentInput.value = '';
+                scrollToBottom();
             } else {
                 const err = await res.text();
                 alert(err || 'Không thể gửi tin nhắn.');
             }
-        });
-    }
+        };
 
-    if (chatRefreshBtn && chatContainer) {
-        chatRefreshBtn.addEventListener('click', async () => {
-            const sessionId = chatRefreshBtn.getAttribute('data-session-id');
-            const res = await fetch(`/Consultations/Messages/${sessionId}`);
-            if (res.ok) {
-                chatContainer.innerHTML = await res.text();
-                chatContainer.scrollTop = chatContainer.scrollHeight;
+        scrollToBottom();
+
+        // Bind room events onto the shared SignalR connection
+        if (hubConnection && !isCancelled) {
+            hubConnection.on('ReceiveMessage', (saveResult) => {
+                if (!saveResult || !saveResult.message) return;
+                upsertMessage(saveResult.message, saveResult.serverSaveMs, null);
+                if (typingEl && saveResult.message.senderId !== currentUserId) {
+                    typingEl.classList.add('d-none');
+                }
+            });
+
+            hubConnection.on('PresenceUpdated', (onlineUsers) => {
+                updatePresenceUi(onlineUsers);
+            });
+
+            hubConnection.on('UserTyping', (evt) => {
+                if (!typingEl || !typingTextEl || !evt || evt.userId === currentUserId) return;
+                if (evt.isTyping) {
+                    typingTextEl.textContent = `${evt.fullName} đang nhập tin nhắn...`;
+                    typingEl.classList.remove('d-none');
+                    clearTimeout(remoteTypingClearTimer);
+                    remoteTypingClearTimer = setTimeout(() => typingEl.classList.add('d-none'), 3000);
+                } else {
+                    typingEl.classList.add('d-none');
+                }
+            });
+
+            hubConnection.on('MessagesRead', (evt) => {
+                if (!evt || evt.readerUserId === currentUserId) return;
+                chatContainer.querySelectorAll('.chat-message-row[data-sender-id] .msg-read-status').forEach(el => {
+                    el.className = 'msg-read-status ms-1 text-primary fw-semibold';
+                    el.textContent = '✓✓ Đã xem';
+                });
+            });
+
+            hubConnection.on('SessionStatusChanged', (evt) => {
+                if (!evt || !statusBadgeEl) return;
+                const map = {
+                    Pending: ['bg-warning text-dark', 'Chờ xác nhận'],
+                    InProgress: ['bg-info text-dark', 'Đang tư vấn'],
+                    Completed: ['bg-success', 'Hoàn thành'],
+                    Cancelled: ['bg-secondary', 'Đã hủy']
+                };
+                const entry = map[evt.status];
+                if (entry) {
+                    statusBadgeEl.className = `badge ${entry[0]}`;
+                    statusBadgeEl.textContent = entry[1];
+                }
+            });
+
+            hubConnection.onreconnecting(() => {
+                isSignalRReady = false;
+                updateConnectionUi('Đang kết nối lại...', 'bg-warning text-dark');
+            });
+
+            hubConnection.onreconnected(async () => {
+                try {
+                    await hubConnection.invoke('JoinSession', sessionId);
+                    isSignalRReady = true;
+                    updateConnectionUi('Real-time (WebSocket)', 'bg-success');
+                    loadUnreadSummary();
+                } catch {
+                    updateConnectionUi('Dự phòng AJAX', 'bg-secondary');
+                }
+            });
+
+            hubConnection.onclose(() => {
+                isSignalRReady = false;
+                updateConnectionUi('Dự phòng AJAX', 'bg-secondary');
+            });
+
+            hubConnection.start()
+                .then(async () => {
+                    await hubConnection.invoke('JoinSession', sessionId);
+                    isSignalRReady = true;
+                    updateConnectionUi('Real-time (WebSocket)', 'bg-success');
+                })
+                .catch(() => {
+                    isSignalRReady = false;
+                    updateConnectionUi('Dự phòng AJAX', 'bg-secondary');
+                });
+        } else {
+            if (isCancelled) {
+                updateConnectionUi('Phiên đã hủy', 'bg-secondary');
+            } else {
+                updateConnectionUi('Dự phòng AJAX', 'bg-secondary');
             }
-        });
+            if (sharedHubConnection) {
+                sharedHubConnection.onreconnected(() => loadUnreadSummary());
+                sharedHubConnection.start().catch(() => {});
+            }
+        }
+
+        if (chatForm) {
+            const contentInput = document.getElementById('chat-message-content');
+
+            if (contentInput) {
+                contentInput.addEventListener('input', () => {
+                    if (!hubConnection || !isSignalRReady) return;
+                    if (!typingActive) {
+                        typingActive = true;
+                        hubConnection.invoke('SendTyping', sessionId, true).catch(() => {});
+                    }
+                    clearTimeout(typingResetTimer);
+                    typingResetTimer = setTimeout(() => {
+                        typingActive = false;
+                        if (hubConnection && isSignalRReady) {
+                            hubConnection.invoke('SendTyping', sessionId, false).catch(() => {});
+                        }
+                    }, 1800);
+                });
+            }
+
+            chatForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!contentInput) return;
+                const content = contentInput.value.trim();
+                if (!content) return;
+
+                const clientMessageId = generateClientId();
+
+                if (hubConnection && isSignalRReady) {
+                    const list = ensureListWrapper();
+                    const optimisticRow = buildMessageElement({
+                        senderId: currentUserId,
+                        senderName: currentUserName,
+                        content,
+                        sentAtUtc: new Date().toISOString(),
+                        isRead: false,
+                        clientMessageId
+                    }, true);
+                    list.appendChild(optimisticRow);
+                    contentInput.value = '';
+                    scrollToBottom();
+
+                    if (typingActive) {
+                        typingActive = false;
+                        clearTimeout(typingResetTimer);
+                        hubConnection.invoke('SendTyping', sessionId, false).catch(() => {});
+                    }
+
+                    const t0 = performance.now();
+                    try {
+                        const result = await hubConnection.invoke('SendMessage', sessionId, content, clientMessageId);
+                        const rttMs = Math.round(performance.now() - t0);
+                        if (result && result.message) {
+                            upsertMessage(result.message, result.serverSaveMs, rttMs);
+                        }
+                    } catch (err) {
+                        optimisticRow.remove();
+                        alert(err?.message || 'Không thể gửi tin nhắn qua SignalR.');
+                    }
+                } else {
+                    await sendViaAjaxFallback(content, clientMessageId, contentInput);
+                }
+            });
+        }
+
+        if (chatRefreshBtn) {
+            chatRefreshBtn.addEventListener('click', async () => {
+                const res = await fetch(`/Consultations/Messages/${sessionId}`);
+                if (res.ok) {
+                    chatContainer.innerHTML = await res.text();
+                    scrollToBottom();
+                }
+            });
+        }
+
+        if (loadOlderBtn) {
+            loadOlderBtn.addEventListener('click', async () => {
+                const beforeId = loadOlderBtn.getAttribute('data-before-id');
+                if (!beforeId) return;
+                loadOlderBtn.disabled = true;
+                try {
+                    const res = await fetch(`/Consultations/History/${sessionId}?beforeId=${encodeURIComponent(beforeId)}&take=30`);
+                    if (!res.ok) return;
+                    const page = await res.json();
+                    const list = ensureListWrapper();
+                    const prevScrollHeight = chatContainer.scrollHeight;
+
+                    const frag = document.createDocumentFragment();
+                    (page.messages || []).forEach(m => {
+                        if (!list.querySelector(`.chat-message-row[data-message-id="${m.id}"]`)) {
+                            frag.appendChild(buildMessageElement(m, false));
+                        }
+                    });
+                    list.prepend(frag);
+                    chatContainer.scrollTop = chatContainer.scrollHeight - prevScrollHeight;
+
+                    if (page.hasMore && page.nextBeforeId) {
+                        loadOlderBtn.setAttribute('data-before-id', String(page.nextBeforeId));
+                    } else if (loadMoreWrap) {
+                        loadMoreWrap.classList.add('d-none');
+                    }
+                } finally {
+                    loadOlderBtn.disabled = false;
+                }
+            });
+        }
+    } else if (sharedHubConnection) {
+        sharedHubConnection.onreconnected(() => loadUnreadSummary());
+        sharedHubConnection.start().catch(() => {});
     }
 
     // 4. AJAX Community Answer Post, Upvote, Accept

@@ -1,6 +1,7 @@
 using ConsultHub.Models.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace ConsultHub.Data;
 
@@ -68,6 +69,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<ConsultationMessage>(entity =>
         {
+            entity.HasIndex(m => new { m.SessionId, m.SentAt, m.Id });
+            var filterSql = Database.IsNpgsql()
+                ? "\"ClientMessageId\" IS NOT NULL"
+                : "[ClientMessageId] IS NOT NULL";
+            entity.HasIndex(m => new { m.SessionId, m.ClientMessageId })
+                .IsUnique()
+                .HasFilter(filterSql);
+
             entity.HasOne(m => m.Session)
                 .WithMany(s => s.Messages)
                 .HasForeignKey(m => m.SessionId)
@@ -124,5 +133,37 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(r => r.ExpertProfileId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+        if (Database.IsNpgsql())
+        {
+            var utcConverter = new ValueConverter<DateTime, DateTime>(
+                v => v.Kind == DateTimeKind.Utc
+                    ? v
+                    : (v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc)),
+                v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+            var nullableUtcConverter = new ValueConverter<DateTime?, DateTime?>(
+                v => v == null
+                    ? null
+                    : (v.Value.Kind == DateTimeKind.Utc
+                        ? v.Value
+                        : (v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc))),
+                v => v == null ? null : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
+
+            foreach (var entityType in builder.Model.GetEntityTypes())
+            {
+                foreach (var property in entityType.GetProperties())
+                {
+                    if (property.ClrType == typeof(DateTime))
+                    {
+                        property.SetValueConverter(utcConverter);
+                    }
+                    else if (property.ClrType == typeof(DateTime?))
+                    {
+                        property.SetValueConverter(nullableUtcConverter);
+                    }
+                }
+            }
+        }
     }
 }

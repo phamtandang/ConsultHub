@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ConsultHub.styles.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100 bg-light-subtle">
+<body class="d-flex flex-column min-vh-100 bg-light-subtle" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
     <form id="global-antiforgery-form" class="d-none">@Html.AntiForgeryToken()</form>
 
     <header class="sticky-top shadow-sm bg-white">
@@ -42,7 +42,10 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Consultations" asp-action="Index"><i class="bi bi-calendar2-check me-1"></i>Tư vấn 1-1</a>
+                                <a class="nav-link d-inline-flex align-items-center" asp-controller="Consultations" asp-action="Index">
+                                    <i class="bi bi-calendar2-check me-1"></i>Tư vấn 1-1
+                                    <span id="nav-chat-unread-badge" class="badge rounded-pill bg-danger ms-1 d-none">0</span>
+                                </a>
                             </li>
                         }
                         @if (User.IsInRole("Admin"))
@@ -70,6 +73,32 @@
                         {
                             var roleBadge = User.IsInRole("Admin") ? "Admin" : (User.IsInRole("Expert") ? "Expert" : "User");
                             var badgeClass = User.IsInRole("Admin") ? "bg-danger" : (User.IsInRole("Expert") ? "bg-success" : "bg-primary");
+                            <div class="dropdown" id="notification-bell-dropdown">
+                                <button id="notification-bell-btn"
+                                        class="btn btn-light btn-sm border position-relative"
+                                        type="button"
+                                        data-bs-toggle="dropdown"
+                                        aria-expanded="false"
+                                        aria-label="Thông báo tin nhắn tư vấn">
+                                    <i class="bi bi-bell-fill text-primary"></i>
+                                    <span id="bell-unread-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0 notification-dropdown-menu">
+                                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light rounded-top">
+                                        <span class="fw-bold small text-dark"><i class="bi bi-chat-dots-fill text-primary me-1"></i>Phòng tư vấn &amp; Chưa đọc</span>
+                                        <span id="bell-waiting-pill" class="badge bg-warning text-dark d-none">0 đang chờ</span>
+                                    </div>
+                                    <div id="notification-bell-list" class="notification-bell-list">
+                                        <div class="p-3 text-center text-muted small">Đang tải thông báo...</div>
+                                    </div>
+                                    <div class="border-top p-2 text-center bg-light rounded-bottom">
+                                        <a asp-controller="Consultations" asp-action="Index" class="small fw-semibold text-decoration-none">
+                                            Mở hộp thư phòng tư vấn <i class="bi bi-arrow-right ms-1"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="dropdown">
                                 <button class="btn btn-outline-primary btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-person-circle"></i>
@@ -112,6 +141,8 @@
         </div>
     </main>
 
+    <div id="realtime-toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+
     <footer class="bg-dark text-light py-4 mt-auto">
         <div class="container">
             <div class="row g-3 align-items-center">
@@ -132,6 +163,10 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+    }
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

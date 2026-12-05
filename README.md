@@ -3,28 +3,30 @@
 Bài tập lớn học phần **Lập trình Web Nâng cao** — Khoa Công nghệ Thông tin, Trường Đại học Mở Hà Nội.
 
 ## 1. Công nghệ sử dụng
-- **Nền tảng:** .NET 10 (LTS) — ASP.NET Core MVC
-- **Cơ sở dữ liệu:** Entity Framework Core + SQLite (`Data/consulthub.db`), tự động migrate & seed dữ liệu mẫu khi khởi chạy
-- **Xác thực & Phân quyền:** ASP.NET Core Identity với 3 vai trò (`Admin`, `Expert`, `User`)
-- **Giao diện & Tương tác:** Razor View, Bootstrap 5, Bootstrap Icons, Chart.js, Fetch API (AJAX + Partial View)
-- **Caching:** `IMemoryCache` (L1), `IDistributedCache` (L2), và `[ResponseCache]`
-- **Bảo mật:** `AutoValidateAntiforgeryTokenAttribute` (CSRF), Razor HTML encoding + `SecurityHeadersMiddleware` (XSS/Clickjacking), `HttpOnly` Cookie & Session, kiểm tra quyền sở hữu tài nguyên (IDOR)
-- **Kiểm thử:** xUnit + `Microsoft.AspNetCore.Mvc.Testing` (`tests/ConsultHub.Tests`)
+- **Nền tảng:** .NET 10 (LTS) — ASP.NET Core MVC & SignalR (`/hubs/consultation`)
+- **Cơ sở dữ liệu (Dual-Provider):** Entity Framework Core + **SQLite WAL** (mặc định khi chạy local không cần Docker) hoặc **PostgreSQL 16** (khi chạy Container / Production)
+- **Giao tiếp thời gian thực & Hàng đợi:** ASP.NET Core **SignalR** (chat 1-1 delta, Optimistic UI, Presence, Typing, Read Receipt `✓✓`, chuông thông báo đa phòng) kết hợp **RabbitMQ 4** (Topic Exchange + Dead-Letter Queue `DLQ`, tự động fallback sang `ChannelNotificationQueue` khi không chạy Docker)
+- **Caching & Scale-out:** `IMemoryCache` (L1), **Redis 7** / `IDistributedCache` (L2 + **SignalR Redis Backplane**), và `[ResponseCache]`
+- **Xác thực & Bảo mật:** ASP.NET Core Identity (`Admin`, `Expert`, `User`), `AutoValidateAntiforgeryTokenAttribute` (CSRF), Razor HTML encoding + `SecurityHeadersMiddleware`, Anti-IDOR, Rate Limiter
+- **Kiểm thử:** xUnit + `Microsoft.AspNetCore.Mvc.Testing` (`tests/ConsultHub.Tests` — 28 tests)
 
 ## 2. Cấu trúc thư mục
 ```text
 Uni-IT38/
 ├── ConsultHub.sln
+├── Dockerfile
+├── docker-compose.yml
 ├── README.md
 ├── src/ConsultHub/
 │   ├── Controllers/          # 7 Controllers (Home, Account, Categories, Experts, Consultations, Community, Admin)
-│   ├── Data/                 # ApplicationDbContext, DbInitializer, Migrations
+│   ├── Data/                 # ApplicationDbContext, SqlitePragmaConnectionInterceptor, DbInitializer, Migrations
+│   ├── Hubs/                 # ConsultationHub (SignalR WebSockets)
 │   ├── Middleware/           # SecurityHeadersMiddleware
 │   ├── Models/               # Entities & ViewModels
-│   ├── Services/             # CacheService, StatisticsService, NotificationService
+│   ├── Services/             # CacheService, StatisticsService, ConsultationChatService, ChatPresenceTracker, HybridNotificationQueue, NotificationDispatcherWorker
 │   ├── Views/                # Razor Views & Partials
-│   └── wwwroot/              # CSS, JS (AJAX Fetch API), Bootstrap/jQuery
-└── tests/ConsultHub.Tests/   # 13 Unit & Integration Tests
+│   └── wwwroot/              # CSS, JS (SignalR Client + Fetch API), Bootstrap/jQuery
+└── tests/ConsultHub.Tests/   # 28 Unit, Integration, SignalR & Queue Tests
 ```
 
 ## 3. Tài khoản Demo được Seed sẵn
@@ -45,21 +47,33 @@ Uni-IT38/
 ## 4. Hướng dẫn Cài đặt & Chạy ứng dụng
 
 ### Yêu cầu môi trường
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (hoặc mở `ConsultHub.sln` bằng Visual Studio 2022/2026)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (cho chế độ Local SQLite + In-Memory fallback)
+- [Docker Desktop / Docker Compose](https://www.docker.com/) (tùy chọn cho chế độ Full Production Stack: PostgreSQL + Redis + RabbitMQ)
 
-### Chạy bằng dòng lệnh (CLI)
+### Chế độ 1: Chạy nhanh Local (Không cần Docker — SQLite WAL + In-Memory Channel)
 ```bash
 # 1. Khôi phục gói & biên dịch
 dotnet restore ConsultHub.sln
 dotnet build ConsultHub.sln
 
-# 2. Chạy kiểm thử tự động (xUnit)
+# 2. Chạy kiểm thử tự động (28 tests)
 dotnet test ConsultHub.sln
 
-# 3. Khởi chạy ứng dụng web (tự động chạy Migrate + Seed SQLite)
+# 3. Khởi chạy ứng dụng web (tự động Migrate + SQLite WAL + Seed)
 dotnet run --project src/ConsultHub/ConsultHub.csproj
 ```
-Mở trình duyệt truy cập URL hiển thị trên terminal (mặc định `http://localhost:5000` hoặc `https://localhost:5001`, hoặc chỉ định `--urls http://localhost:5055`).
+Mở trình duyệt truy cập URL hiển thị trên terminal (mặc định `http://localhost:5000` hoặc chỉ định `--urls http://localhost:5055`).
+
+### Chế độ 2: Chạy Full Production Stack với Docker Compose (PostgreSQL 16 + Redis 7 + RabbitMQ 4)
+```bash
+# Khởi chạy trọn bộ web + postgres + redis + rabbitmq
+docker compose up -d --build
+```
+- **Ứng dụng Web:** `http://localhost:8080`
+- **Healthcheck hạ tầng:** `http://localhost:8080/health`
+- **RabbitMQ Management UI:** `http://localhost:15672` (user: `consulthub` / pass: `consulthub_dev_password`)
+
+*(Hoặc chỉ bật hạ tầng `docker compose up -d postgres redis rabbitmq` rồi chạy `dotnet run` với biến môi trường `Database__Provider=Postgres`, `Caching__Provider=Redis`, `Messaging__Provider=RabbitMQ`.)*
 
 ### Quản lý EF Core Migration (Local Tool)
 ```bash

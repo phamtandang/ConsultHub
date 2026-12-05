@@ -597,6 +597,112 @@ public static class DbInitializer
             expCareer.TotalReviews = 1;
             await context.SaveChangesAsync();
         }
+
+        // 7. Idempotent Demo Waiting & Multi-Room Inbox Seed (TV-2026-0007 & TV-2026-0008 for expert.it)
+        var nowUtc = DateTime.UtcNow;
+        if (!await context.ConsultationSessions.AnyAsync(s => s.Code == "TV-2026-0007"))
+        {
+            var s7 = new ConsultationSession
+            {
+                Code = "TV-2026-0007",
+                UserId = user2.Id,
+                ExpertProfileId = expIt.Id,
+                CategoryId = catIt.Id,
+                Subject = "Tối ưu EF Core & SQLite WAL cho tính năng SignalR",
+                Description = "Nhóm em muốn hỏi cách cấu hình PRAGMA busy_timeout=5000 và Cursor Pagination khi nhiều sinh viên chat cùng lúc.",
+                ScheduledAt = nowUtc.AddHours(4),
+                Status = ConsultationStatus.Pending,
+                IsUrgent = true,
+                CreatedAt = nowUtc.AddHours(-2),
+                UpdatedAt = nowUtc.AddMinutes(-18)
+            };
+            context.ConsultationSessions.Add(s7);
+            await context.SaveChangesAsync();
+
+            context.ConsultationMessages.AddRange(
+                new ConsultationMessage
+                {
+                    SessionId = s7.Id,
+                    SenderId = user2.Id,
+                    Content = "Em chào thầy Hùng! Em vừa gửi yêu cầu tư vấn cấu hình SQLite WAL + SignalR cho đồ án môn học ạ.",
+                    SentAt = nowUtc.AddMinutes(-25),
+                    IsRead = false,
+                    ClientMessageId = Guid.NewGuid().ToString("N")
+                },
+                new ConsultationMessage
+                {
+                    SessionId = s7.Id,
+                    SenderId = user2.Id,
+                    Content = "Thầy xem giúp em thêm phần chống gửi trùng tin nhắn ClientMessageId khi mạng chập chờn với ạ!",
+                    SentAt = nowUtc.AddMinutes(-18),
+                    IsRead = false,
+                    ClientMessageId = Guid.NewGuid().ToString("N")
+                });
+            await context.SaveChangesAsync();
+        }
+
+        if (!await context.ConsultationSessions.AnyAsync(s => s.Code == "TV-2026-0008"))
+        {
+            var s8 = new ConsultationSession
+            {
+                Code = "TV-2026-0008",
+                UserId = user1.Id,
+                ExpertProfileId = expIt.Id,
+                CategoryId = catIt.Id,
+                Subject = "Review kiến trúc Caching L1/L2 & ASP.NET Core Security Headers",
+                Description = "Nhờ chuyên gia góp ý cấu trúc CacheService trước buổi bảo vệ chính thức.",
+                ScheduledAt = nowUtc.AddDays(1),
+                Status = ConsultationStatus.InProgress,
+                IsUrgent = false,
+                CreatedAt = nowUtc.AddDays(-1),
+                UpdatedAt = nowUtc.AddMinutes(-9)
+            };
+            context.ConsultationSessions.Add(s8);
+            await context.SaveChangesAsync();
+
+            context.ConsultationMessages.AddRange(
+                new ConsultationMessage
+                {
+                    SessionId = s8.Id,
+                    SenderId = expertItUser.Id,
+                    Content = "Chào Linh, thầy đã mở phòng review Caching L1/L2 cho em. Em gửi cấu hình CacheService lên nhé.",
+                    SentAt = nowUtc.AddHours(-3),
+                    IsRead = true,
+                    ReadAt = nowUtc.AddHours(-2),
+                    ClientMessageId = Guid.NewGuid().ToString("N")
+                },
+                new ConsultationMessage
+                {
+                    SessionId = s8.Id,
+                    SenderId = user1.Id,
+                    Content = "Dạ em gửi kết quả đo CACHE HIT (0.003 ms) rồi ạ, thầy kiểm tra giúp em xem đã ổn chưa ạ?",
+                    SentAt = nowUtc.AddMinutes(-9),
+                    IsRead = false,
+                    ClientMessageId = Guid.NewGuid().ToString("N")
+                });
+            await context.SaveChangesAsync();
+        }
+
+        // Ensure existing Pending seed rooms TV-2026-0004 and TV-2026-0005 also show unread preview messages
+        foreach (var pendingCode in new[] { "TV-2026-0004", "TV-2026-0005" })
+        {
+            var pendingSession = await context.ConsultationSessions
+                .Include(s => s.Messages)
+                .FirstOrDefaultAsync(s => s.Code == pendingCode);
+            if (pendingSession != null && !pendingSession.Messages.Any())
+            {
+                context.ConsultationMessages.Add(new ConsultationMessage
+                {
+                    SessionId = pendingSession.Id,
+                    SenderId = pendingSession.UserId,
+                    Content = pendingSession.Description,
+                    SentAt = pendingSession.CreatedAt,
+                    IsRead = false,
+                    ClientMessageId = Guid.NewGuid().ToString("N")
+                });
+                await context.SaveChangesAsync();
+            }
+        }
     }
 
     private static async Task<ApplicationUser> EnsureUserAsync(

@@ -27,12 +27,19 @@ public class CacheService : ICacheService
 {
     private readonly IMemoryCache _memoryCache;
     private readonly IDistributedCache _distributedCache;
+    private readonly string _l2Label;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public CacheService(IMemoryCache memoryCache, IDistributedCache distributedCache)
+    public CacheService(
+        IMemoryCache memoryCache,
+        IDistributedCache distributedCache,
+        InfrastructureStatus? infra = null)
     {
         _memoryCache = memoryCache;
         _distributedCache = distributedCache;
+        _l2Label = infra != null && infra.CacheProvider.Contains("Redis", StringComparison.OrdinalIgnoreCase)
+            ? "Redis (L2)"
+            : "IDistributedCache (L2)";
     }
 
     public async Task<T> GetOrCreateMemoryAsync<T>(
@@ -84,7 +91,7 @@ public class CacheService : ICacheService
                     SlidingExpiration = slidingExpiration ?? TimeSpan.FromMinutes(2)
                 });
                 sw.Stop();
-                return new CacheFetchResult<T>(distValue, true, Math.Round(sw.Elapsed.TotalMilliseconds, 3), "IDistributedCache (L2)");
+                return new CacheFetchResult<T>(distValue, true, Math.Round(sw.Elapsed.TotalMilliseconds, 3), _l2Label);
             }
         }
 

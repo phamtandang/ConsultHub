@@ -1,10 +1,12 @@
 using ConsultHub.Data;
+using ConsultHub.Hubs;
 using ConsultHub.Models.Entities;
 using ConsultHub.Models.ViewModels;
 using ConsultHub.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace ConsultHub.Controllers;
@@ -15,21 +17,27 @@ public class ConsultationsController : Controller
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ICacheService _cache;
-    private readonly INotificationService _notifications;
+    private readonly INotificationQueue _notificationQueue;
+    private readonly IConsultationChatService _chatService;
+    private readonly IHubContext<ConsultationHub> _hubContext;
 
     public ConsultationsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         ICacheService cache,
-        INotificationService notifications)
+        INotificationQueue notificationQueue,
+        IConsultationChatService chatService,
+        IHubContext<ConsultationHub> hubContext)
     {
         _context = context;
         _userManager = userManager;
         _cache = cache;
-        _notifications = notifications;
+        _notificationQueue = notificationQueue;
+        _chatService = chatService;
+        _hubContext = hubContext;
     }
 
-    public async Task<IActionResult> Index(ConsultationStatus? status, string? search)
+    public async Task<IActionResult> Index(ConsultationStatus? status, string? search, bool unreadOnly = false)
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
@@ -37,51 +45,33 @@ public class ConsultationsController : Controller
         var isAdmin = User.IsInRole("Admin");
         var isExpert = User.IsInRole("Expert");
 
-        var query = _context.ConsultationSessions
-            .Include(s => s.User)
-            .Include(s => s.Category)
-            .Include(s => s.ExpertProfile)
-                .ThenInclude(e => e.User)
-            .Include(s => s.Messages)
-            .Include(s => s.Review)
-            .AsQueryable();
+        var allAccessible = await _chatService.GetRoomListAsync(user.Id, isAdmin, isExpert);
+        var filtered = await _chatService.GetRoomListAsync(user.Id, isAdmin, isExpert, status, search, unreadOnly);
 
-        if (!isAdmin)
+        var vm = new ConsultationInboxViewModel
         {
-            if (isExpert)
-            {
-                query = query.Where(s => s.UserId == user.Id || s.ExpertProfile.UserId == user.Id);
-            }
-            else
-            {
-                query = query.Where(s => s.UserId == user.Id);
-            }
-        }
+            Rooms = filtered.ToList(),
+            StatusFilter = status,
+            Search = search,
+            UnreadOnly = unreadOnly,
+            TotalCount = allAccessible.Count,
+            WaitingCount = allAccessible.Count(r => r.Status == ConsultationStatus.Pending),
+            ActiveCount = allAccessible.Count(r => r.Status == ConsultationStatus.InProgress),
+            UnreadRoomCount = allAccessible.Count(r => r.UnreadCount > 0),
+            TotalUnreadMessages = allAccessible.Sum(r => r.UnreadCount)
+        };
 
-        if (status.HasValue)
-        {
-            query = query.Where(s => s.Status == status.Value);
-        }
+        return View(vm);
+    }
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim().ToLower();
-            query = query.Where(s =>
-                s.Code.ToLower().Contains(term) ||
-                s.Subject.ToLower().Contains(term) ||
-                s.User.FullName.ToLower().Contains(term) ||
-                s.ExpertProfile.User.FullName.ToLower().Contains(term));
-        }
+    [HttpGet]
+    public async Task<IActionResult> UnreadSummary()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Unauthorized();
 
-        ViewBag.StatusFilter = status;
-        ViewBag.Search = search;
-
-        var sessions = await query
-            .OrderByDescending(s => s.UpdatedAt)
-            .AsNoTracking()
-            .ToListAsync();
-
-        return View(sessions);
+        var summary = await _chatService.GetUnreadSummaryAsync(user.Id, User.IsInRole("Admin"));
+        return Json(summary);
     }
 
     [HttpGet]
@@ -145,6 +135,13 @@ public class ConsultationsController : Controller
             code = $"TV-{DateTime.UtcNow:yyyy}-{count:D4}";
         }
 
+        var scheduledUtc = model.ScheduledAt.Kind switch
+        {
+            DateTimeKind.Utc => model.ScheduledAt,
+            DateTimeKind.Local => model.ScheduledAt.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(model.ScheduledAt, DateTimeKind.Local).ToUniversalTime()
+        };
+
         var session = new ConsultationSession
         {
             Code = code,
@@ -153,7 +150,7 @@ public class ConsultationsController : Controller
             CategoryId = expert.CategoryId,
             Subject = model.Subject.Trim(),
             Description = model.Description.Trim(),
-            ScheduledAt = model.ScheduledAt,
+            ScheduledAt = scheduledUtc,
             Status = ConsultationStatus.Pending,
             IsUrgent = model.IsUrgent,
             CreatedAt = DateTime.UtcNow,
@@ -163,22 +160,29 @@ public class ConsultationsController : Controller
         _context.ConsultationSessions.Add(session);
         await _context.SaveChangesAsync();
 
-        // Add initial message from the user's description
         _context.ConsultationMessages.Add(new ConsultationMessage
         {
             SessionId = session.Id,
             SenderId = user.Id,
             Content = model.Description.Trim(),
             SentAt = DateTime.UtcNow,
-            IsRead = false
+            IsRead = false,
+            ClientMessageId = Guid.NewGuid().ToString("N")
         });
         await _context.SaveChangesAsync();
         await _cache.InvalidateDomainCachesAsync();
 
-        await _notifications.SendEmailNotificationAsync(
+        await _notificationQueue.EnqueueAsync(new ConsultationBookedJob(
+            session.Id,
+            session.Code,
+            session.Subject,
+            user.Id,
+            user.FullName,
+            expert.UserId,
             expert.User.Email!,
-            $"[ConsultHub] Yêu cầu tư vấn mới ({session.Code})",
-            $"Người dùng {user.FullName} đã đặt lịch tư vấn chủ đề '{session.Subject}'.");
+            model.Description.Trim(),
+            session.IsUrgent,
+            session.ScheduledAt));
 
         TempData["Success"] = $"Đặt lịch tư vấn thành công! Mã phiên của bạn là {session.Code}.";
         return RedirectToAction(nameof(Details), new { id = session.Id });
@@ -189,18 +193,46 @@ public class ConsultationsController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
-        var session = await LoadSessionAuthorizedAsync(id, user.Id);
+        var session = await LoadSessionMetadataAsync(id);
         if (session == null) return NotFound();
-        if (!CanAccessSession(session, user.Id)) return Forbid();
 
         var isAdmin = User.IsInRole("Admin");
+        if (!CanAccessSession(session, user.Id)) return Forbid();
+
+        var readResult = await _chatService.MarkMessagesReadAsync(id, user.Id, isAdmin);
+        if (readResult.UpdatedCount > 0)
+        {
+            await _hubContext.Clients.Group(ConsultationHub.GroupName(id)).SendAsync("MessagesRead", new
+            {
+                sessionId = id,
+                readerUserId = user.Id,
+                readResult.UpdatedCount,
+                readResult.LastReadMessageId,
+                readResult.ReadAtUtc
+            });
+
+            await _notificationQueue.EnqueueAsync(new UnreadSummarySyncJob(user.Id, isAdmin));
+        }
+
+        var history = await _chatService.GetHistoryPageAsync(id, user.Id, isAdmin, beforeId: null, take: 30);
+        var sidebarRooms = await _chatService.GetRoomListAsync(user.Id, isAdmin, User.IsInRole("Expert"));
+        var compactRooms = sidebarRooms
+            .Where(r => r.Id == id || r.UnreadCount > 0 || r.Status == ConsultationStatus.Pending || r.Status == ConsultationStatus.InProgress)
+            .Take(12)
+            .ToList();
+
         var isAssignedExpert = session.ExpertProfile.UserId == user.Id;
         var isOwner = session.UserId == user.Id;
 
         var vm = new ConsultationDetailsViewModel
         {
             Session = session,
-            Messages = session.Messages.OrderBy(m => m.SentAt).ToList(),
+            Messages = history.Messages,
+            SidebarRooms = compactRooms,
+            HasMoreMessages = history.HasMore,
+            NextBeforeId = history.NextBeforeId,
+            CurrentUserId = user.Id,
+            CurrentUserFullName = user.FullName,
             CanManageStatus = isAdmin || isAssignedExpert,
             CanCancel = isOwner && session.Status == ConsultationStatus.Pending,
             CanReview = isOwner && session.Status == ConsultationStatus.Completed && session.Review == null
@@ -210,65 +242,91 @@ public class ConsultationsController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> History(int id, int? beforeId, int take = 30)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Unauthorized();
+
+        var isAdmin = User.IsInRole("Admin");
+        var sessionExists = await _context.ConsultationSessions.AnyAsync(s => s.Id == id);
+        if (!sessionExists) return NotFound();
+
+        if (!await _chatService.CanAccessSessionAsync(id, user.Id, isAdmin))
+        {
+            return Forbid();
+        }
+
+        var page = await _chatService.GetHistoryPageAsync(id, user.Id, isAdmin, beforeId, take);
+        return Json(page);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Messages(int id)
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Unauthorized();
 
-        var session = await LoadSessionAuthorizedAsync(id, user.Id);
-        if (session == null) return NotFound();
-        if (!CanAccessSession(session, user.Id)) return Forbid();
+        var sessionExists = await _context.ConsultationSessions.AnyAsync(s => s.Id == id);
+        if (!sessionExists) return NotFound();
 
-        return PartialView("_MessageListPartial", session.Messages.OrderBy(m => m.SentAt).ToList());
+        var isAdmin = User.IsInRole("Admin");
+        if (!await _chatService.CanAccessSessionAsync(id, user.Id, isAdmin))
+        {
+            return Forbid();
+        }
+
+        var page = await _chatService.GetHistoryPageAsync(id, user.Id, isAdmin, beforeId: null, take: 30);
+        return PartialView("_MessageListPartial", page.Messages);
     }
 
     [HttpPost]
-    public async Task<IActionResult> SendMessage(int sessionId, string content)
+    public async Task<IActionResult> SendMessage(int sessionId, string content, string? clientMessageId = null)
     {
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Unauthorized();
 
-        var session = await LoadSessionAuthorizedAsync(sessionId, user.Id);
-        if (session == null) return NotFound();
-        if (!CanAccessSession(session, user.Id)) return Forbid();
-
-        if (session.Status == ConsultationStatus.Cancelled)
+        var isAdmin = User.IsInRole("Admin");
+        ChatSaveResult result;
+        try
         {
-            return BadRequest("Phiên tư vấn đã bị hủy, không thể gửi tin nhắn.");
+            result = await _chatService.SaveMessageAsync(sessionId, user.Id, isAdmin, content, clientMessageId);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return BadRequest(ex.Message);
         }
 
-        if (string.IsNullOrWhiteSpace(content) || content.Trim().Length > 2000)
+        var group = ConsultationHub.GroupName(sessionId);
+        if (!result.IsDuplicate)
         {
-            return BadRequest("Nội dung tin nhắn không hợp lệ (1–2000 ký tự).");
+            await _hubContext.Clients.Group(group).SendAsync("ReceiveMessage", result);
+            if (result.StatusChangedTo != null)
+            {
+                await _hubContext.Clients.Group(group).SendAsync("SessionStatusChanged", new
+                {
+                    sessionId,
+                    status = result.StatusChangedTo.Value.ToString()
+                });
+            }
+
+            await _notificationQueue.EnqueueAsync(new ConsultationMessageSentJob(
+                sessionId,
+                user.Id,
+                result.Message.SenderName,
+                result.Message.Content,
+                result.Message.SentAtUtc));
         }
 
-        var message = new ConsultationMessage
-        {
-            SessionId = session.Id,
-            SenderId = user.Id,
-            Content = content.Trim(),
-            SentAt = DateTime.UtcNow,
-            IsRead = false
-        };
-
-        _context.ConsultationMessages.Add(message);
-
-        if (session.Status == ConsultationStatus.Pending && session.ExpertProfile.UserId == user.Id)
-        {
-            session.Status = ConsultationStatus.InProgress;
-        }
-        session.UpdatedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-
-        var updatedMessages = await _context.ConsultationMessages
-            .Where(m => m.SessionId == session.Id)
-            .Include(m => m.Sender)
-            .OrderBy(m => m.SentAt)
-            .AsNoTracking()
-            .ToListAsync();
-
-        return PartialView("_MessageListPartial", updatedMessages);
+        var page = await _chatService.GetHistoryPageAsync(sessionId, user.Id, isAdmin, beforeId: null, take: 30);
+        return PartialView("_MessageListPartial", page.Messages);
     }
 
     [HttpPost]
@@ -277,7 +335,7 @@ public class ConsultationsController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
-        var session = await LoadSessionAuthorizedAsync(id, user.Id);
+        var session = await LoadSessionMetadataAsync(id);
         if (session == null) return NotFound();
 
         var isAdmin = User.IsInRole("Admin");
@@ -294,10 +352,19 @@ public class ConsultationsController : Controller
         await _context.SaveChangesAsync();
         await _cache.InvalidateDomainCachesAsync();
 
-        await _notifications.SendEmailNotificationAsync(
+        await _hubContext.Clients.Group(ConsultationHub.GroupName(id)).SendAsync("SessionStatusChanged", new
+        {
+            sessionId = id,
+            status = newStatus.ToString()
+        });
+
+        await _notificationQueue.EnqueueAsync(new ConsultationStatusChangedJob(
+            session.Id,
+            session.Code,
+            session.Subject,
             session.User.Email!,
-            $"[ConsultHub] Cập nhật trạng thái phiên {session.Code}",
-            $"Phiên tư vấn '{session.Subject}' đã được cập nhật sang trạng thái: {newStatus}.");
+            session.UserId,
+            newStatus.ToString()));
 
         TempData["Success"] = $"Đã cập nhật trạng thái phiên tư vấn {session.Code}.";
         return RedirectToAction(nameof(Details), new { id });
@@ -309,7 +376,7 @@ public class ConsultationsController : Controller
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Challenge();
 
-        var session = await LoadSessionAuthorizedAsync(sessionId, user.Id);
+        var session = await LoadSessionMetadataAsync(sessionId);
         if (session == null) return NotFound();
 
         if (session.UserId != user.Id) return Forbid();
@@ -338,7 +405,6 @@ public class ConsultationsController : Controller
         _context.ExpertReviews.Add(review);
         await _context.SaveChangesAsync();
 
-        // Recalculate expert rating
         var expert = await _context.ExpertProfiles.FindAsync(session.ExpertProfileId);
         if (expert != null)
         {
@@ -355,15 +421,13 @@ public class ConsultationsController : Controller
         return RedirectToAction(nameof(Details), new { id = sessionId });
     }
 
-    private async Task<ConsultationSession?> LoadSessionAuthorizedAsync(int id, string userId)
+    private async Task<ConsultationSession?> LoadSessionMetadataAsync(int id)
     {
         return await _context.ConsultationSessions
             .Include(s => s.User)
             .Include(s => s.Category)
             .Include(s => s.ExpertProfile)
                 .ThenInclude(e => e.User)
-            .Include(s => s.Messages)
-                .ThenInclude(m => m.Sender)
             .Include(s => s.Review)
             .FirstOrDefaultAsync(s => s.Id == id);
     }

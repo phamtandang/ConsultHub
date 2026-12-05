@@ -1,0 +1,9 @@
+.git/
+docs/
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+*.user
+*.suo
+src/ConsultHub/Data/*.db*

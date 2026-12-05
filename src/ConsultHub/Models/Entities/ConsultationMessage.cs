@@ -23,4 +23,9 @@ public class ConsultationMessage
     public DateTime SentAt { get; set; } = DateTime.UtcNow;
 
     public bool IsRead { get; set; }
+
+    public DateTime? ReadAt { get; set; }
+
+    [StringLength(64)]
+    public string? ClientMessageId { get; set; }
 }
