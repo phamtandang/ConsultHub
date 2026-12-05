@@ -47,6 +47,14 @@
                                     <span id="nav-chat-unread-badge" class="badge rounded-pill bg-danger ms-1 d-none">0</span>
                                 </a>
                             </li>
+                            @if (User.IsInRole("Expert") || User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link fw-semibold text-primary" asp-controller="Consultations" asp-action="Dashboard">
+                                        <i class="bi bi-calendar-week me-1"></i>Lịch Tư vấn
+                                    </a>
+                                </li>
+                            }
                         }
                         @if (User.IsInRole("Admin"))
                         {
@@ -107,6 +115,10 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                                     <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="bi bi-person-gear me-2"></i>Hồ sơ cá nhân</a></li>
+                                    @if (User.IsInRole("Expert") || User.IsInRole("Admin"))
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Consultations" asp-action="Dashboard"><i class="bi bi-calendar-week me-2"></i>Dashboard &amp; Lịch tuần</a></li>
+                                    }
                                     <li><a class="dropdown-item" asp-controller="Consultations" asp-action="Create"><i class="bi bi-plus-circle me-2"></i>Đặt lịch tư vấn 1-1</a></li>
                                     @if (User.IsInRole("User"))
                                     {

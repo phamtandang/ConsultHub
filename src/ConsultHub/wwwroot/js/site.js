@@ -109,6 +109,199 @@ document.addEventListener('DOMContentLoaded', () => {
     const inboxTotalUnreadEl = document.getElementById('inbox-total-unread');
     const inboxLiveBannerEl = document.getElementById('inbox-live-banner');
     const switcherListEl = document.getElementById('room-switcher-list');
+    const expertDashRootEl = document.getElementById('expert-dashboard-root');
+
+    const renderExpertDashboard = (vm, highlightSessionId = null) => {
+        if (!expertDashRootEl || !vm) return;
+
+        expertDashRootEl.setAttribute('data-week-start', vm.weekStartIso || '');
+
+        const todayRemEl = document.getElementById('kpi-today-remaining');
+        const todaySubEl = document.getElementById('kpi-today-sub');
+        const last7El = document.getElementById('kpi-last7-consulted');
+        const last7SubEl = document.getElementById('kpi-last7-sub');
+        const allEl = document.getElementById('kpi-alltime-consulted');
+        const allSubEl = document.getElementById('kpi-alltime-sub');
+        const rangeEl = document.getElementById('cal-week-range');
+        const prevBtn = document.getElementById('cal-prev-week-btn');
+        const thisBtn = document.getElementById('cal-this-week-btn');
+        const nextBtn = document.getElementById('cal-next-week-btn');
+        const gridEl = document.getElementById('outlook-week-grid');
+
+        if (todayRemEl) todayRemEl.textContent = String(vm.todayRemainingCount ?? 0);
+        if (todaySubEl) todaySubEl.textContent = `${vm.todayTotalCount ?? 0} lịch đặt hôm nay • ${vm.todayUrgentCount ?? 0} khẩn cấp`;
+        if (last7El) last7El.textContent = String(vm.last7DaysConsultedCount ?? 0);
+        if (last7SubEl) last7SubEl.textContent = `${vm.thisWeekScheduledCount ?? 0} lịch trong tuần đang xem`;
+        if (allEl) allEl.textContent = String(vm.totalConsultedAllTime ?? 0);
+        if (allSubEl) {
+            const rating = Number(vm.ratingAverage ?? 0).toFixed(1);
+            allSubEl.textContent = `${vm.completedAllTime ?? 0} hoàn thành • ${vm.inProgressAllTime ?? 0} đang chạy • ★ ${rating} (${vm.totalReviews ?? 0})`;
+        }
+        if (rangeEl) rangeEl.textContent = vm.weekRangeLabel || '';
+
+        if (prevBtn && vm.prevWeekStartIso) {
+            prevBtn.setAttribute('data-week-target', vm.prevWeekStartIso);
+            prevBtn.setAttribute('href', `/Consultations/Dashboard?weekStart=${encodeURIComponent(vm.prevWeekStartIso)}`);
+        }
+        if (thisBtn && vm.currentWeekStartIso) {
+            thisBtn.setAttribute('data-week-target', vm.currentWeekStartIso);
+            thisBtn.setAttribute('href', `/Consultations/Dashboard?weekStart=${encodeURIComponent(vm.currentWeekStartIso)}`);
+        }
+        if (nextBtn && vm.nextWeekStartIso) {
+            nextBtn.setAttribute('data-week-target', vm.nextWeekStartIso);
+            nextBtn.setAttribute('href', `/Consultations/Dashboard?weekStart=${encodeURIComponent(vm.nextWeekStartIso)}`);
+        }
+
+        if (!gridEl) return;
+        gridEl.replaceChildren();
+
+        (vm.days || []).forEach(day => {
+            const col = document.createElement('div');
+            col.className = `outlook-day-col ${day.isToday ? 'outlook-day-today' : ''}`;
+            col.setAttribute('data-date-iso', day.dateIso || '');
+
+            const header = document.createElement('div');
+            header.className = 'outlook-day-header d-flex justify-content-between align-items-center';
+
+            const left = document.createElement('div');
+            const nameEl = document.createElement('div');
+            nameEl.className = `small fw-semibold ${day.isToday ? 'text-primary' : 'text-muted'}`;
+            nameEl.textContent = day.dayName || '';
+
+            const dateLine = document.createElement('div');
+            dateLine.className = 'd-flex align-items-center gap-1';
+
+            const numEl = document.createElement('span');
+            numEl.className = `outlook-day-num ${day.isToday ? 'outlook-day-num-today' : ''}`;
+            numEl.textContent = String(day.dayNumber ?? '');
+
+            const monthEl = document.createElement('span');
+            monthEl.className = 'small text-muted';
+            monthEl.textContent = (day.monthLabel || '').slice(2);
+
+            dateLine.appendChild(numEl);
+            dateLine.appendChild(monthEl);
+            left.appendChild(nameEl);
+            left.appendChild(dateLine);
+            header.appendChild(left);
+
+            const events = day.events || [];
+            if (events.length > 0) {
+                const countBadge = document.createElement('span');
+                countBadge.className = 'badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary-subtle';
+                countBadge.textContent = String(events.length);
+                header.appendChild(countBadge);
+            }
+
+            const body = document.createElement('div');
+            body.className = 'outlook-day-body';
+
+            if (events.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'outlook-day-empty small text-muted text-center py-4';
+                empty.textContent = 'Trống';
+                body.appendChild(empty);
+            } else {
+                events.forEach(ev => {
+                    const statusCls = ev.status === 'Pending'
+                        ? 'cal-event-pending'
+                        : (ev.status === 'InProgress'
+                            ? 'cal-event-inprogress'
+                            : (ev.status === 'Completed' ? 'cal-event-completed' : 'cal-event-cancelled'));
+
+                    const card = document.createElement('a');
+                    card.href = `/Consultations/Details/${ev.id}`;
+                    card.setAttribute('data-session-id', String(ev.id));
+                    card.className = `cal-event ${statusCls} text-decoration-none${highlightSessionId === ev.id ? ' cal-event-flash' : ''}`;
+
+                    const top = document.createElement('div');
+                    top.className = 'd-flex justify-content-between align-items-center gap-1 mb-1';
+
+                    const timeSpan = document.createElement('span');
+                    timeSpan.className = 'fw-bold text-dark';
+                    timeSpan.style.fontSize = '0.78rem';
+                    timeSpan.textContent = ev.localTimeLabel || '';
+                    top.appendChild(timeSpan);
+
+                    const pills = document.createElement('div');
+                    pills.className = 'd-flex align-items-center gap-1';
+                    if (ev.isUrgent) {
+                        const urg = document.createElement('span');
+                        urg.className = 'badge bg-danger';
+                        urg.style.fontSize = '0.65rem';
+                        urg.textContent = 'Khẩn';
+                        pills.appendChild(urg);
+                    }
+                    if ((ev.unreadCount || 0) > 0) {
+                        const unr = document.createElement('span');
+                        unr.className = 'badge rounded-pill bg-danger';
+                        unr.style.fontSize = '0.65rem';
+                        unr.textContent = String(ev.unreadCount);
+                        pills.appendChild(unr);
+                    }
+                    top.appendChild(pills);
+
+                    const subjEl = document.createElement('div');
+                    subjEl.className = 'fw-semibold text-dark text-truncate';
+                    subjEl.style.fontSize = '0.8rem';
+                    subjEl.title = ev.subject || '';
+                    subjEl.textContent = ev.subject || '';
+
+                    const metaEl = document.createElement('div');
+                    metaEl.className = 'text-muted text-truncate';
+                    metaEl.style.fontSize = '0.74rem';
+                    metaEl.textContent = `${ev.clientName || ''} • ${ev.code || ''}`;
+
+                    card.appendChild(top);
+                    card.appendChild(subjEl);
+                    card.appendChild(metaEl);
+                    body.appendChild(card);
+                });
+            }
+
+            col.appendChild(header);
+            col.appendChild(body);
+            gridEl.appendChild(col);
+        });
+    };
+
+    const refreshExpertDashboard = async (weekStartIso = null, highlightSessionId = null) => {
+        if (!expertDashRootEl) return;
+        const targetWeek = weekStartIso || expertDashRootEl.getAttribute('data-week-start') || '';
+        try {
+            const url = targetWeek
+                ? `/Consultations/DashboardData?weekStart=${encodeURIComponent(targetWeek)}`
+                : '/Consultations/DashboardData';
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const vm = await res.json();
+            renderExpertDashboard(vm, highlightSessionId);
+        } catch {
+            // Keep UI stable on transient network failure
+        }
+    };
+
+    if (expertDashRootEl) {
+        ['cal-prev-week-btn', 'cal-this-week-btn', 'cal-next-week-btn'].forEach(btnId => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetWeek = btn.getAttribute('data-week-target');
+                if (targetWeek) {
+                    refreshExpertDashboard(targetWeek);
+                    if (window.history && typeof window.history.replaceState === 'function') {
+                        window.history.replaceState(null, '', `/Consultations/Dashboard?weekStart=${encodeURIComponent(targetWeek)}`);
+                    }
+                }
+            });
+        });
+
+        const manualRefreshBtn = document.getElementById('expert-dashboard-refresh-btn');
+        if (manualRefreshBtn) {
+            manualRefreshBtn.addEventListener('click', () => refreshExpertDashboard());
+        }
+    }
 
     const chatRoom = document.getElementById('consultation-room');
     const chatForm = document.getElementById('consultation-message-form');
@@ -385,6 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setCounterBadge(bellBadgeEl, evt.totalUnreadMessages);
             updateRoomListsFromNotification(evt);
             loadUnreadSummary();
+            refreshExpertDashboard(null, evt.sessionId);
 
             if (activeSessionId !== evt.sessionId) {
                 showCrossRoomToast(evt);
@@ -393,6 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         sharedHubConnection.on('UnreadSummaryUpdated', (summary) => {
             renderBellSummary(summary);
+            refreshExpertDashboard();
         });
     } else if (isAuthenticated) {
         loadUnreadSummary();

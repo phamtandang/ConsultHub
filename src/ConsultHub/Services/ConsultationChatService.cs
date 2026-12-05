@@ -87,6 +87,7 @@ public interface IConsultationChatService
         string messageContent,
         DateTime sentAtUtc,
         string eventType);
+    Task<ExpertDashboardViewModel> GetExpertDashboardAsync(string userId, bool isAdmin, DateOnly? weekStart = null);
 }
 
 public sealed class ConsultationChatService : IConsultationChatService
@@ -544,6 +545,199 @@ public sealed class ConsultationChatService : IConsultationChatService
 
         return results;
     }
+
+    public async Task<ExpertDashboardViewModel> GetExpertDashboardAsync(string userId, bool isAdmin, DateOnly? weekStart = null)
+    {
+        var profile = await _context.ExpertProfiles
+            .Where(e => e.UserId == userId)
+            .Select(e => new
+            {
+                e.User.FullName,
+                e.Specialty,
+                e.RatingAverage,
+                e.TotalReviews
+            })
+            .AsNoTracking()
+            .FirstOrDefaultAsync();
+
+        var fullName = profile?.FullName
+            ?? await _context.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync()
+            ?? "Tư vấn viên";
+        var specialty = profile?.Specialty ?? (isAdmin ? "Quản trị viên — Toàn hệ thống" : "Tư vấn chuyên môn 1-1");
+
+        var query = _context.ConsultationSessions.AsQueryable();
+        if (profile != null)
+        {
+            query = query.Where(s => s.ExpertProfile.UserId == userId);
+        }
+        else if (!isAdmin)
+        {
+            query = query.Where(s => s.ExpertProfile.UserId == userId);
+        }
+
+        var rows = await query
+            .Select(s => new
+            {
+                s.Id,
+                s.Code,
+                s.Subject,
+                CategoryName = s.Category.Name,
+                ClientName = s.User.FullName,
+                s.ScheduledAt,
+                s.UpdatedAt,
+                s.Status,
+                s.IsUrgent,
+                UnreadCount = s.Status == ConsultationStatus.Cancelled
+                    ? 0
+                    : s.Messages.Count(m => !m.IsRead && m.SenderId != userId)
+            })
+            .AsNoTracking()
+            .ToListAsync();
+
+        var todayLocal = DateOnly.FromDateTime(DateTime.Now);
+        var currentWeekMonday = GetMondayOfWeek(todayLocal);
+        var targetMonday = weekStart.HasValue ? GetMondayOfWeek(weekStart.Value) : currentWeekMonday;
+        var targetSunday = targetMonday.AddDays(6);
+
+        var todayRemaining = 0;
+        var todayTotal = 0;
+        var todayUrgent = 0;
+        var last7DaysConsulted = 0;
+        var thisWeekScheduled = 0;
+        var completedAll = 0;
+        var inProgressAll = 0;
+        var pendingAll = 0;
+
+        var eventsByDay = new Dictionary<DateOnly, List<ExpertCalendarEventDto>>();
+        for (var d = 0; d < 7; d++)
+        {
+            eventsByDay[targetMonday.AddDays(d)] = new List<ExpertCalendarEventDto>();
+        }
+
+        foreach (var r in rows)
+        {
+            var scheduledUtc = NormalizeUtc(r.ScheduledAt);
+            var updatedUtc = NormalizeUtc(r.UpdatedAt);
+            var scheduledLocal = scheduledUtc.ToLocalTime();
+            var updatedLocal = updatedUtc.ToLocalTime();
+            var scheduledDate = DateOnly.FromDateTime(scheduledLocal);
+            var updatedDate = DateOnly.FromDateTime(updatedLocal);
+
+            switch (r.Status)
+            {
+                case ConsultationStatus.Completed:
+                    completedAll++;
+                    break;
+                case ConsultationStatus.InProgress:
+                    inProgressAll++;
+                    break;
+                case ConsultationStatus.Pending:
+                    pendingAll++;
+                    break;
+            }
+
+            if (scheduledDate == todayLocal && r.Status != ConsultationStatus.Cancelled)
+            {
+                todayTotal++;
+                if (r.Status is ConsultationStatus.Pending or ConsultationStatus.InProgress)
+                {
+                    todayRemaining++;
+                    if (r.IsUrgent) todayUrgent++;
+                }
+            }
+
+            if (r.Status is ConsultationStatus.Completed or ConsultationStatus.InProgress)
+            {
+                var windowStart = todayLocal.AddDays(-7);
+                if ((scheduledDate >= windowStart && scheduledDate <= todayLocal)
+                    || (updatedDate >= windowStart && updatedDate <= todayLocal))
+                {
+                    last7DaysConsulted++;
+                }
+            }
+
+            if (scheduledDate >= targetMonday && scheduledDate <= targetSunday)
+            {
+                if (r.Status != ConsultationStatus.Cancelled)
+                {
+                    thisWeekScheduled++;
+                }
+
+                eventsByDay[scheduledDate].Add(new ExpertCalendarEventDto
+                {
+                    Id = r.Id,
+                    Code = r.Code,
+                    Subject = r.Subject,
+                    CategoryName = r.CategoryName,
+                    ClientName = r.ClientName,
+                    ScheduledAtUtc = scheduledUtc,
+                    LocalTimeLabel = scheduledLocal.ToString("HH:mm"),
+                    LocalDateIso = scheduledDate.ToString("yyyy-MM-dd"),
+                    Status = r.Status.ToString(),
+                    IsUrgent = r.IsUrgent,
+                    UnreadCount = r.UnreadCount
+                });
+            }
+        }
+
+        string[] dayNames = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+        var days = new List<ExpertCalendarDayDto>(7);
+        for (var i = 0; i < 7; i++)
+        {
+            var date = targetMonday.AddDays(i);
+            var dayEvents = eventsByDay[date]
+                .OrderBy(e => e.ScheduledAtUtc)
+                .ThenBy(e => e.Id)
+                .ToList();
+
+            days.Add(new ExpertCalendarDayDto
+            {
+                DateIso = date.ToString("yyyy-MM-dd"),
+                DayName = dayNames[i],
+                DayNumber = date.Day,
+                MonthLabel = date.ToString("dd/MM"),
+                IsToday = date == todayLocal,
+                Events = dayEvents
+            });
+        }
+
+        return new ExpertDashboardViewModel
+        {
+            ExpertFullName = fullName,
+            Specialty = specialty,
+            RatingAverage = profile?.RatingAverage ?? 0,
+            TotalReviews = profile?.TotalReviews ?? 0,
+            TodayRemainingCount = todayRemaining,
+            TodayTotalCount = todayTotal,
+            TodayUrgentCount = todayUrgent,
+            Last7DaysConsultedCount = last7DaysConsulted,
+            ThisWeekScheduledCount = thisWeekScheduled,
+            TotalConsultedAllTime = completedAll + inProgressAll,
+            CompletedAllTime = completedAll,
+            InProgressAllTime = inProgressAll,
+            PendingAllTime = pendingAll,
+            WeekStartIso = targetMonday.ToString("yyyy-MM-dd"),
+            WeekEndIso = targetSunday.ToString("yyyy-MM-dd"),
+            WeekRangeLabel = $"{targetMonday:dd/MM/yyyy} – {targetSunday:dd/MM/yyyy}",
+            PrevWeekStartIso = targetMonday.AddDays(-7).ToString("yyyy-MM-dd"),
+            NextWeekStartIso = targetMonday.AddDays(7).ToString("yyyy-MM-dd"),
+            CurrentWeekStartIso = currentWeekMonday.ToString("yyyy-MM-dd"),
+            Days = days
+        };
+    }
+
+    private static DateOnly GetMondayOfWeek(DateOnly date)
+    {
+        var diff = ((int)date.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        return date.AddDays(-diff);
+    }
+
+    private static DateTime NormalizeUtc(DateTime dt) => dt.Kind switch
+    {
+        DateTimeKind.Utc => dt,
+        DateTimeKind.Local => dt.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
+    };
 
     private static string? TruncatePreview(string? text, int maxLength = 90)
     {

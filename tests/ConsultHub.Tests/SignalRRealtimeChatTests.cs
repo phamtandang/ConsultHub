@@ -502,6 +502,88 @@ public class SignalRRealtimeChatTests : IClassFixture<CustomWebAppFactory>
         Assert.Equal(1, hybrid.GetMetrics().EnqueuedCount);
     }
 
+    [Fact]
+    public async Task ExpertDashboard_RequiresExpertOrAdminRole_BlocksRegularUser()
+    {
+        var (userClient, _) = await AuthenticateClientAsync("user1@consulthub.vn", "User@123");
+        var resp = await userClient.GetAsync("/Consultations/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        Assert.Contains("/Account/AccessDenied", resp.Headers.Location?.ToString());
+
+        var (expertClient, _) = await AuthenticateClientAsync("expert.it@consulthub.vn", "Expert@123");
+        var okResp = await expertClient.GetAsync("/Consultations/Dashboard");
+        Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
+        var html = await okResp.Content.ReadAsStringAsync();
+        Assert.Contains("Dashboard Tư vấn viên", html);
+        Assert.Contains("Tuần vừa rồi đã tư vấn", html);
+    }
+
+    [Fact]
+    public async Task ExpertDashboardData_ReturnsRealCountsAndSyncsImmediatelyWhenUserBooksNewSession()
+    {
+        var (expertClient, _) = await AuthenticateClientAsync("expert.it@consulthub.vn", "Expert@123");
+        var (userClient, userCookieHeader) = await AuthenticateClientAsync("user1@consulthub.vn", "User@123");
+
+        var before = await expertClient.GetFromJsonAsync<ConsultHub.Models.ViewModels.ExpertDashboardViewModel>("/Consultations/DashboardData");
+        Assert.NotNull(before);
+        Assert.Equal(7, before!.Days.Count);
+
+        int expItId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            expItId = await db.ExpertProfiles
+                .Where(e => e.User.Email == "expert.it@consulthub.vn")
+                .Select(e => e.Id)
+                .FirstAsync();
+        }
+
+        var createGet = await userClient.GetAsync("/Consultations/Create");
+        createGet.EnsureSuccessStatusCode();
+        var createHtml = await createGet.Content.ReadAsStringAsync();
+        var tokenMatch = Regex.Match(createHtml, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+        Assert.True(tokenMatch.Success);
+
+        var jar = new CookieContainer();
+        foreach (var kv in userCookieHeader.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var eq = kv.IndexOf('=');
+            if (eq > 0) jar.Add(new Uri("http://localhost"), new Cookie(kv[..eq], kv[(eq + 1)..]));
+        }
+        if (createGet.Headers.TryGetValues("Set-Cookie", out var antiCookies))
+        {
+            foreach (var c in antiCookies) jar.SetCookies(new Uri("http://localhost"), c);
+        }
+
+        var scheduledToday = DateTime.Now.Date.AddHours(Math.Min(22, DateTime.Now.Hour + 1)).AddMinutes(30);
+        var postReq = new HttpRequestMessage(HttpMethod.Post, "/Consultations/Create")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["ExpertProfileId"] = expItId.ToString(),
+                ["Subject"] = "Live Calendar Sync Consultation",
+                ["Description"] = "Kiểm tra đồng bộ lịch đặt thật vào Outlook Weekly Calendar của chuyên gia.",
+                ["ScheduledAt"] = scheduledToday.ToString("yyyy-MM-ddTHH:mm"),
+                ["IsUrgent"] = "true",
+                ["__RequestVerificationToken"] = tokenMatch.Groups[1].Value
+            })
+        };
+        postReq.Headers.Remove("Cookie");
+        postReq.Headers.Add("Cookie", jar.GetCookieHeader(new Uri("http://localhost")));
+
+        var postResp = await userClient.SendAsync(postReq);
+        Assert.Equal(HttpStatusCode.Redirect, postResp.StatusCode);
+
+        var after = await expertClient.GetFromJsonAsync<ConsultHub.Models.ViewModels.ExpertDashboardViewModel>("/Consultations/DashboardData");
+        Assert.NotNull(after);
+        Assert.Equal(before.TodayRemainingCount + 1, after!.TodayRemainingCount);
+        Assert.Equal(before.TodayTotalCount + 1, after.TodayTotalCount);
+
+        var todayCol = after.Days.FirstOrDefault(d => d.IsToday);
+        Assert.NotNull(todayCol);
+        Assert.Contains(todayCol!.Events, e => e.Subject == "Live Calendar Sync Consultation");
+    }
+
     private sealed record StatusChangedPayload(int SessionId, string Status);
 
     private async Task<int> GetSessionIdByCodeAsync(string code)

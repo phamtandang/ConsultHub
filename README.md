@@ -6,9 +6,10 @@ Bài tập lớn học phần **Lập trình Web Nâng cao** — Khoa Công ngh�
 - **Nền tảng:** .NET 10 (LTS) — ASP.NET Core MVC & SignalR (`/hubs/consultation`)
 - **Cơ sở dữ liệu (Dual-Provider):** Entity Framework Core + **SQLite WAL** (mặc định khi chạy local không cần Docker) hoặc **PostgreSQL 16** (khi chạy Container / Production)
 - **Giao tiếp thời gian thực & Hàng đợi:** ASP.NET Core **SignalR** (chat 1-1 delta, Optimistic UI, Presence, Typing, Read Receipt `✓✓`, chuông thông báo đa phòng) kết hợp **RabbitMQ 4** (Topic Exchange + Dead-Letter Queue `DLQ`, tự động fallback sang `ChannelNotificationQueue` khi không chạy Docker)
+- **Không gian làm việc Tư vấn viên (`/Consultations/Dashboard`):** 3 KPI năng suất thực tế từ DB (Hôm nay còn lại, Tuần vừa rồi đã tư vấn, Tổng năng suất tích lũy) và Lịch tuần kiểu Outlook 7 ngày (T2–CN) tự động đồng bộ real-time qua SignalR khi khách hàng đặt lịch mới
 - **Caching & Scale-out:** `IMemoryCache` (L1), **Redis 7** / `IDistributedCache` (L2 + **SignalR Redis Backplane**), và `[ResponseCache]`
 - **Xác thực & Bảo mật:** ASP.NET Core Identity (`Admin`, `Expert`, `User`), `AutoValidateAntiforgeryTokenAttribute` (CSRF), Razor HTML encoding + `SecurityHeadersMiddleware`, Anti-IDOR, Rate Limiter
-- **Kiểm thử:** xUnit + `Microsoft.AspNetCore.Mvc.Testing` (`tests/ConsultHub.Tests` — 28 tests)
+- **Kiểm thử:** xUnit + `Microsoft.AspNetCore.Mvc.Testing` (`tests/ConsultHub.Tests` — 30 tests)
 
 ## 2. Cấu trúc thư mục
 ```text
@@ -26,7 +27,7 @@ Uni-IT38/
 │   ├── Services/             # CacheService, StatisticsService, ConsultationChatService, ChatPresenceTracker, HybridNotificationQueue, NotificationDispatcherWorker
 │   ├── Views/                # Razor Views & Partials
 │   └── wwwroot/              # CSS, JS (SignalR Client + Fetch API), Bootstrap/jQuery
-└── tests/ConsultHub.Tests/   # 28 Unit, Integration, SignalR & Queue Tests
+└── tests/ConsultHub.Tests/   # 30 Unit, Integration, SignalR & Queue Tests
 ```
 
 ## 3. Tài khoản Demo được Seed sẵn
@@ -56,7 +57,7 @@ Uni-IT38/
 dotnet restore ConsultHub.sln
 dotnet build ConsultHub.sln
 
-# 2. Chạy kiểm thử tự động (28 tests)
+# 2. Chạy kiểm thử tự động (30 tests)
 dotnet test ConsultHub.sln
 
 # 3. Khởi chạy ứng dụng web (tự động Migrate + SQLite WAL + Seed)

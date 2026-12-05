@@ -171,6 +171,146 @@ body {
     border-left: 4px solid var(--ch-primary);
 }
 
+.navbar-nav .nav-link {
+    white-space: nowrap;
+}
+
+.expert-kpi-card {
+    border-radius: 1rem;
+    border-top: 4px solid transparent !important;
+}
+
+.expert-kpi-today {
+    border-top-color: var(--ch-primary) !important;
+}
+
+.expert-kpi-week {
+    border-top-color: #0ea5e9 !important;
+}
+
+.expert-kpi-all {
+    border-top-color: #10b981 !important;
+}
+
+.outlook-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid #e2e8f0;
+}
+
+.outlook-day-col {
+    border-right: 1px solid #e2e8f0;
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.outlook-day-col:last-child {
+    border-right: 0;
+}
+
+.outlook-day-today {
+    background: #f8fbff;
+}
+
+.outlook-day-header {
+    padding: 0.75rem 0.7rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.outlook-day-today .outlook-day-header {
+    background: #eff6ff;
+    border-bottom-color: #bfdbfe;
+}
+
+.outlook-day-num {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.outlook-day-num-today {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ch-primary);
+    color: #ffffff;
+    font-size: 0.95rem;
+}
+
+.outlook-day-body {
+    padding: 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+}
+
+.cal-event {
+    display: block;
+    padding: 0.5rem 0.6rem;
+    border-radius: 0.5rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #64748b;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cal-event:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+}
+
+.cal-event-pending {
+    background: #fffbeb;
+    border-color: #fde68a;
+    border-left-color: #f59e0b;
+}
+
+.cal-event-inprogress {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    border-left-color: #2563eb;
+}
+
+.cal-event-completed {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    border-left-color: #10b981;
+}
+
+.cal-event-cancelled {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    border-left-color: #94a3b8;
+    opacity: 0.72;
+}
+
+.cal-event-flash {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
+}
+
+@media (max-width: 1199.98px) {
+    .outlook-calendar-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .outlook-day-col {
+        min-height: 220px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .outlook-calendar-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 .stat-card {
     border: 0;
     border-radius: 1rem;

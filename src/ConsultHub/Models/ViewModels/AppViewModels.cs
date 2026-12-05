@@ -232,6 +232,59 @@ public class ConsultationDetailsViewModel
     public bool CanReview { get; set; }
 }
 
+public class ExpertCalendarEventDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public string ClientName { get; set; } = string.Empty;
+    public DateTime ScheduledAtUtc { get; set; }
+    public string LocalTimeLabel { get; set; } = string.Empty;
+    public string LocalDateIso { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public bool IsUrgent { get; set; }
+    public int UnreadCount { get; set; }
+}
+
+public class ExpertCalendarDayDto
+{
+    public string DateIso { get; set; } = string.Empty;
+    public string DayName { get; set; } = string.Empty;
+    public int DayNumber { get; set; }
+    public string MonthLabel { get; set; } = string.Empty;
+    public bool IsToday { get; set; }
+    public List<ExpertCalendarEventDto> Events { get; set; } = new();
+}
+
+public class ExpertDashboardViewModel
+{
+    public string ExpertFullName { get; set; } = string.Empty;
+    public string Specialty { get; set; } = string.Empty;
+    public double RatingAverage { get; set; }
+    public int TotalReviews { get; set; }
+
+    // Zone 1: Productivity KPIs (100% real DB aggregates)
+    public int TodayRemainingCount { get; set; }
+    public int TodayTotalCount { get; set; }
+    public int TodayUrgentCount { get; set; }
+    public int Last7DaysConsultedCount { get; set; }
+    public int ThisWeekScheduledCount { get; set; }
+    public int TotalConsultedAllTime { get; set; }
+    public int CompletedAllTime { get; set; }
+    public int InProgressAllTime { get; set; }
+    public int PendingAllTime { get; set; }
+
+    // Zone 2: Outlook-style Weekly Calendar
+    public string WeekStartIso { get; set; } = string.Empty;
+    public string WeekEndIso { get; set; } = string.Empty;
+    public string WeekRangeLabel { get; set; } = string.Empty;
+    public string PrevWeekStartIso { get; set; } = string.Empty;
+    public string NextWeekStartIso { get; set; } = string.Empty;
+    public string CurrentWeekStartIso { get; set; } = string.Empty;
+    public List<ExpertCalendarDayDto> Days { get; set; } = new();
+}
+
 public class CommunityListViewModel
 {
     public List<CommunityQuestion> Questions { get; set; } = new();

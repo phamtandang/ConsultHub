@@ -74,6 +74,30 @@ public class ConsultationsController : Controller
         return Json(summary);
     }
 
+    [Authorize(Roles = "Expert,Admin")]
+    [HttpGet]
+    public async Task<IActionResult> Dashboard(string? weekStart = null)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        DateOnly? parsedWeek = DateOnly.TryParse(weekStart, out var ws) ? ws : null;
+        var vm = await _chatService.GetExpertDashboardAsync(user.Id, User.IsInRole("Admin"), parsedWeek);
+        return View(vm);
+    }
+
+    [Authorize(Roles = "Expert,Admin")]
+    [HttpGet]
+    public async Task<IActionResult> DashboardData(string? weekStart = null)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Unauthorized();
+
+        DateOnly? parsedWeek = DateOnly.TryParse(weekStart, out var ws) ? ws : null;
+        var vm = await _chatService.GetExpertDashboardAsync(user.Id, User.IsInRole("Admin"), parsedWeek);
+        return Json(vm);
+    }
+
     [HttpGet]
     public async Task<IActionResult> Create(int? expertId)
     {
