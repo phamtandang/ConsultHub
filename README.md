@@ -1,10 +1,5 @@
 # ConsultHub — Ứng dụng Tư vấn Chuyên môn Trực tuyến (Đề tài 24)
 
-Bài tập lớn học phần **Lập trình Web Nâng cao** — Khoa Công nghệ Thông tin, Trường Đại học Mở Hà Nội.
-
-- **Lớp học phần:** Lớp CDNVT621 - IT38
-- **Sinh viên thực hiện:** Phạm Tấn Dăng — MSSV: 24C1002H3252
-
 ## 1. Công nghệ & Kiến trúc hệ thống
 - **Nền tảng Production Container Stack:** `.NET 10 (LTS)` — ASP.NET Core MVC & SignalR (`/hubs/consultation`) đóng gói đa tầng cùng `Docker Compose` (`postgres` + `redis` + `rabbitmq` + `web`, giám sát qua `GET /health`).
 - **Cơ sở dữ liệu (Dual-Provider):** Entity Framework Core + **PostgreSQL 16** (`Npgsql` chuẩn hóa UTC `timestamp with time zone` trong Docker Compose); hỗ trợ fallback sang **SQLite WAL** cho kiểm thử tự động độc lập (`30/30` tests) và chạy phát triển CLI không cần Docker.
